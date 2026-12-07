@@ -1,0 +1,176 @@
+using System.Windows;
+using System.Windows.Controls;
+using LiveChartsCore;
+using LiveChartsCore.Measure;
+using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using LiveChartsCore.SkiaSharpView.WPF;
+using SkiaSharp;
+
+namespace Finanzplaner_Wpf;
+
+public partial class MainWindow
+{
+    private static readonly int[] ForecastLengths = { 6, 12, 24, 36, 60 };
+
+    private decimal ActiveInstallments() => data.Obligations.Where(x => x.Status == ObligationStatus.Aktiv &&
+        x.PaymentStartDate.Date <= DateTime.Today && PaymentCalculationService.Remaining(data, x) > 0)
+        .Sum(x => x.MonthlyInstallment);
+
+    private sealed record Milestone(string Month, string Event, string Relief);
+    private sealed record ForecastRow(string Month, string Income, string Recurring, string OneOff,
+        string Rates, string Special, string Paid, string PaidSpecial, string Surplus, string Debt, string Relief);
+
+    private void ShowForecast()
+    {
+        var panel = OpenPage("Finanzprognose",
+            "Einnahmen und Ausgaben werden mit den aktuell hinterlegten Werten fortgeschrieben. " +
+            "Offene Rückstände sind im laufenden Monat eingeplant. Zinsen und zusätzliche Gebühren sind nicht eingerechnet.");
+        var picker = new ComboBox
+        {
+            ItemsSource = ForecastLengths, SelectedItem = ForecastLengths.Contains(data.ForecastMonths) ? data.ForecastMonths : 12,
+            Width = 100, Margin = new Thickness(5, 0, 0, 8)
+        };
+        var settings = Actions(panel);
+        settings.Children.Add(new Label { Content = "Prognosezeitraum in Monaten", Target = picker });
+        settings.Children.Add(picker);
+        picker.SelectionChanged += (_, _) =>
+        {
+            if (picker.SelectedItem is int count && Change(d => d.ForecastMonths = count))
+                ShowForecast();
+        };
+
+        var projections = Projections();
+        var rows = FinancialForecastService.Build(data, DateTime.Today, (int)picker.SelectedItem, projections);
+        var milestones = projections.Where(x => x.EndDate.HasValue).OrderBy(x => x.EndDate).ToArray();
+        var next = milestones.FirstOrDefault();
+        bool incomplete = projections.Any(x => x.EndDate is null && PaymentCalculationService.Remaining(data, x.Obligation) > 0);
+        Cards(panel,
+            ("Nächste Tilgung", next is null ? "–" : Date(next.EndDate), Navy),
+            ("Voraussichtlich schuldenfrei", incomplete ? "Termin offen" : Date(milestones.LastOrDefault()?.EndDate), Navy),
+            ("Entlastung aus Tilgungen", Money(milestones.Sum(x => x.Obligation.MonthlyInstallment)), Green));
+        if (incomplete)
+            Caption(panel, "Für offene pausierte oder archivierte Verpflichtungen wird kein Tilgungsende prognostiziert.");
+
+        Table(panel, rows.Select(x => new ForecastRow(x.Month.ToString("MMMM yyyy"), Money(x.Income),
+            Money(x.RecurringExpenses), Money(x.OneOffExpenses), Money(x.PlannedRates), Money(x.PlannedRepayments),
+            Money(x.PaidRates), Money(x.PaidRepayments), Money(x.Surplus), Money(x.RemainingDebt),
+            Money(x.ReleasedInstallments))).ToArray(),
+            ("Monat", "Month"), ("Einnahmen", "Income"), ("Reguläre Ausgaben", "Recurring"),
+            ("Einmalig", "OneOff"), ("Offene Raten", "Rates"), ("Geplante Sondertilgungen", "Special"),
+            ("Gebuchte Raten", "Paid"), ("Gebuchte Sondertilgungen", "PaidSpecial"),
+            ("Überschuss", "Surplus"), ("Restschuld", "Debt"), ("Frei werdende Monatsraten", "Relief"));
+
+        Caption(panel, "Finanzielle Meilensteine");
+        Table(panel, milestones.Select(x => new Milestone(x.EndDate!.Value.ToString("MMMM yyyy"),
+            $"{x.Obligation.CreditorName} endet", Money(x.Obligation.MonthlyInstallment))).ToArray(),
+            ("Zeitpunkt", "Month"), ("Ereignis", "Event"), ("Monatliche Entlastung", "Relief"));
+
+        string[] labels = rows.Select(x => x.Month.ToString("MM/yy")).ToArray();
+        AddChart(panel, "Ratenbelastung und frei werdende Raten", labels,
+            Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), new SKColor(168, 85, 0)),
+            Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), new SKColor(46, 125, 50)));
+        AddChart(panel, "Entwicklung der gesamten Restschuld", labels,
+            Line("Restschuld", rows.Select(x => x.RemainingDebt), new SKColor(198, 40, 40)));
+        AddChart(panel, "Entwicklung des Monatsüberschusses", labels,
+            Line("Überschuss", rows.Select(x => x.Surplus), new SKColor(21, 101, 192)));
+        AddChart(panel, "Einnahmen gegenüber Ausgaben", labels,
+            Columns("Einnahmen", rows.Select(x => x.Income), new SKColor(46, 125, 50)),
+            Columns("Ausgaben", rows.Select(x => x.Outflow), new SKColor(198, 40, 40)));
+    }
+
+    private void ShowDashboard()
+    {
+        var panel = OpenPage("Dashboard", "Übersicht deiner aktuellen Finanzplanung");
+        var projections = Projections();
+        ForecastMonth month = FinancialForecastService.Build(data, DateTime.Today, 1, projections)[0];
+        var nextDue = projections.Select(x => x.Rates.FirstOrDefault()).OfType<ScheduledRate>()
+            .OrderBy(x => x.Date).FirstOrDefault();
+        var nextEnd = projections.Where(x => x.EndDate.HasValue).OrderBy(x => x.EndDate).FirstOrDefault();
+        decimal original = data.Obligations.Sum(x => x.OriginalAmount);
+        decimal paid = data.Obligations.Sum(x => PaymentCalculationService.TotalPaid(data, x));
+        decimal progress = original == 0 ? 0 : paid / original * 100;
+        int active = data.Obligations.Count(x => x.Status == ObligationStatus.Aktiv &&
+            PaymentCalculationService.Remaining(data, x) > 0);
+        Cards(panel,
+            ("Monatliche Einnahmen", Money(month.Income), Green),
+            ("Reguläre Monatsausgaben", Money(month.RecurringExpenses), Red),
+            ("Monatliche Ratenbelastung", Money(month.PlannedRates + month.PaidRates), Orange),
+            ("Verfügbarer Monatsüberschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
+            ("Gesamte offene Restschuld", Money(original - paid), Navy),
+            ("Aktive Verpflichtungen", active.ToString(), Navy),
+            ("Nächste fällige Rate", nextDue is null ? "–" : $"{Date(nextDue.Date)} · {Money(nextDue.Amount)}",
+                nextDue?.Status == "Überfällig" ? Red : Orange),
+            ("Nächste auslaufende Verpflichtung", nextEnd is null ? "–" : $"{nextEnd.Obligation.CreditorName} · {Date(nextEnd.EndDate)}", Navy),
+            ("Nächste monatliche Entlastung", nextEnd is null ? "–" : Money(nextEnd.Obligation.MonthlyInstallment), Green));
+
+        Caption(panel, $"Gesamt-Tilgungsfortschritt · {progress:N1} %");
+        panel.Children.Add(new ProgressBar { Height = 14, Value = (double)progress, Foreground = Green });
+        if (nextDue?.Status == "Überfällig")
+            Caption(panel, "Die nächste offene Rate ist überfällig.");
+
+        AddButton(Actions(panel), "Alle Werte zurücksetzen", () =>
+        {
+            if (!Confirm("Möchtest du wirklich alle Einnahmen und Ausgaben auf null setzen?"))
+                return;
+            if (Change(d =>
+            {
+                d.Income.Clear();
+                for (int i = 0; i < d.Expenses.Count; i++)
+                    d.Expenses[i] = d.Expenses[i] with { Amount = 0 };
+            }))
+                ShowDashboard();
+        }, Red);
+
+        AddChart(panel, "Einnahmen gegen Ausgaben", new[] { month.Month.ToString("MMMM yyyy") },
+            Columns("Einnahmen", new[] { month.Income }, new SKColor(46, 125, 50)),
+            Columns("Ausgaben", new[] { month.Outflow }, new SKColor(198, 40, 40)));
+
+        Caption(panel, "Verteilung der Ausgaben");
+        var expenses = data.Expenses.Where(x => x.Amount > 0 && FinancialForecastService.DueIn(x, month.Month))
+            .GroupBy(x => x.Category)
+            .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).ToList();
+        if (month.PlannedRates + month.PaidRates > 0)
+            expenses.Add(("Ratenzahlungen", month.PlannedRates + month.PaidRates));
+        if (month.PlannedRepayments + month.PaidRepayments > 0)
+            expenses.Add(("Sondertilgungen", month.PlannedRepayments + month.PaidRepayments));
+
+        if (expenses.Count > 0)
+            panel.Children.Add(new PieChart
+            {
+                Height = 350, LegendPosition = LegendPosition.Right,
+                Series = expenses.Select(x => new PieSeries<double>
+                {
+                    Name = x.Name, Values = new[] { (double)x.Amount }
+                }).ToArray()
+            });
+        else
+            Caption(panel, "Für diesen Monat sind keine Ausgaben erfasst.");
+    }
+
+    private static ISeries Line(string name, IEnumerable<decimal> values, SKColor color) => new LineSeries<double>
+    {
+        Name = name, Values = values.Select(x => (double)x).ToArray(), Fill = null,
+        Stroke = new SolidColorPaint(color) { StrokeThickness = 2 }, GeometrySize = 4,
+        GeometryFill = new SolidColorPaint(color), LineSmoothness = 0
+    };
+
+    private static ISeries Columns(string name, IEnumerable<decimal> values, SKColor color) => new ColumnSeries<double>
+    {
+        Name = name, Values = values.Select(x => (double)x).ToArray(), Fill = new SolidColorPaint(color)
+    };
+
+    private static void AddChart(Panel panel, string title, string[] labels, params ISeries[] series)
+    {
+        panel.Children.Add(new TextBlock
+        {
+            Text = title, FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 20, 0, 8)
+        });
+        panel.Children.Add(new CartesianChart
+        {
+            Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
+            XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
+            YAxes = new[] { new Axis { Labeler = value => value.ToString("C0", German) } }
+        });
+    }
+}
