@@ -40,8 +40,9 @@ Kennzahlen entstehen beim Anzeigen aus den aktuellen Daten.
 
 ## Wer zahlt was?
 
-In **Wer zahlt was?** kann jede Ausgabe und Zahlungsverpflichtung Ben, Janett
-oder dem gemeinsamen Konto zugeordnet werden. Die Monatsübersicht zeigt
+Erfasste Ausgaben und Zahlungsverpflichtungen erscheinen automatisch in
+**Wer zahlt was?**. Das Dropdown in der Spalte **Zahlt** speichert die Zuordnung
+zu Ben, Janett oder dem gemeinsamen Konto direkt. Die Monatsübersicht zeigt
 fällige Ausgaben, offene Raten und Tilgungen sowie bereits gebuchte Beträge
 pro Zuordnung. Ohne Auswahl erscheint ein Posten unter **Nicht zugeordnet**.
 Verknüpfte Ausgaben laufen über ihre Verpflichtung. Gebuchte Raten werden

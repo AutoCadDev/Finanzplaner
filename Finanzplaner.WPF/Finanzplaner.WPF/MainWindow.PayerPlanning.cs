@@ -1,5 +1,9 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 
 namespace Finanzplaner_Wpf;
 
@@ -17,8 +21,41 @@ public partial class MainWindow
     };
 
     private sealed record MonthChoice(DateTime Month, string Label);
-    private sealed record PayerRow(PaymentAllocation Item, string PayerName, string Expenses,
-        string Planned, string Booked, string Total);
+    private sealed class PayerRow(PaymentAllocation item, Func<PaymentAllocation, Payer, bool> save,
+        Action refresh) : INotifyPropertyChanged
+    {
+        public PaymentAllocation Item { get; private set; } = item;
+        public string Expenses => Money(Item.Expenses);
+        public string Planned => Money(Item.Planned);
+        public string Booked => Money(Item.Booked);
+        public string Total => Money(Item.Total);
+        public string AccessibleName => $"Zahlt für {Item.Name}";
+
+        public Payer SelectedPayer
+        {
+            get => Item.Payer;
+            set
+            {
+                if (value == Item.Payer)
+                    return;
+
+                if (!save(Item, value))
+                {
+                    // Nach dem Bindungsupdate den zuletzt gespeicherten Wert wieder anzeigen.
+                    Application.Current.Dispatcher.InvokeAsync(() => NotifySelection());
+                    return;
+                }
+
+                Item = Item with { Payer = value };
+                NotifySelection();
+                refresh();
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void NotifySelection() => PropertyChanged?.Invoke(this,
+            new PropertyChangedEventArgs(nameof(SelectedPayer)));
+    }
     private sealed record PayerSummary(string Name, string Expenses, string Planned, string Booked, string Total);
 
     private static string PayerName(Payer payer) => PayerChoices.First(x => x.Value == payer).Label;
@@ -54,63 +91,79 @@ public partial class MainWindow
                 ShowPayerPlanning(month.Month);
         };
 
-        var allocations = PaymentAllocationService.ForMonth(data, today, selected.Month, Projections()).ToArray();
-        var groups = allocations.ToLookup(x => x.Payer);
-        var payers = PayerChoices.Skip(1).Append(PayerChoices[0]).ToArray();
-        Cards(panel, payers.Select(p => (p.Label, Money(groups[p.Value].Sum(x => x.Total)),
-            p.Value == Payer.Unassigned ? Orange : Green)).ToArray());
-
+        var cards = new StackPanel();
+        panel.Children.Add(cards);
         SectionTitle(panel, "Zahlungsplanung im gewählten Monat");
-        var summaries = payers.Select(p =>
-        {
-            var group = groups[p.Value];
-            return new PayerSummary(p.Label, Money(group.Sum(x => x.Expenses)), Money(group.Sum(x => x.Planned)),
-                Money(group.Sum(x => x.Booked)), Money(group.Sum(x => x.Total)));
-        }).Append(new PayerSummary("Haushalt gesamt", Money(allocations.Sum(x => x.Expenses)),
-            Money(allocations.Sum(x => x.Planned)), Money(allocations.Sum(x => x.Booked)),
-            Money(allocations.Sum(x => x.Total)))).ToArray();
-        Table(panel, summaries, ("Zahlt", "Name"), ("Ausgaben", "Expenses"), ("Offene Raten und Tilgungen", "Planned"),
+        var summaryTable = Table(panel, Array.Empty<PayerSummary>(), ("Zahlt", "Name"),
+            ("Ausgaben", "Expenses"), ("Offene Raten und Tilgungen", "Planned"),
             ("Gebuchte Raten und Tilgungen", "Booked"), ("Gesamt", "Total"));
 
-        SectionTitle(panel, "Ausgaben und Verpflichtungen zuordnen");
-        Caption(panel, "Gebuchte Raten werden der aktuellen Zuordnung der Verpflichtung zugerechnet. " +
-            "Verknüpfte Ausgaben erscheinen über ihre Verpflichtung.");
-        var actions = Actions(panel);
-        var rows = allocations.OrderBy(x => x.Payer).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(x => new PayerRow(x, PayerName(x.Payer), Money(x.Expenses), Money(x.Planned),
-                Money(x.Booked), Money(x.Total))).ToArray();
-        var table = Table(panel, rows, ("Posten", "Item.Name"), ("Kategorie", "Item.Category"), ("Zahlt", "PayerName"),
-            ("Ausgaben", "Expenses"), ("Offen", "Planned"), ("Gebucht", "Booked"), ("Gesamt", "Total"));
+        var payers = PayerChoices.Skip(1).Append(PayerChoices[0]).ToArray();
+        var rows = new List<PayerRow>();
+        rows.AddRange(PaymentAllocationService.ForMonth(data, today, selected.Month, Projections())
+            .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => new PayerRow(x, SavePayer, RefreshSummary)));
 
-        AddButton(actions, "Zahlenden ändern", () =>
+        void RefreshSummary()
         {
-            if (table.SelectedItem is PayerRow row)
-                EditPayer(row.Item, selected.Month);
-            else
-                Error("Bitte wähle eine Ausgabe oder Verpflichtung aus.");
-        }, Green);
+            var allocations = rows.Select(x => x.Item).ToArray();
+            var groups = allocations.ToLookup(x => x.Payer);
+            cards.Children.Clear();
+            Cards(cards, payers.Select(p => (p.Label, Money(groups[p.Value].Sum(x => x.Total)),
+                p.Value == Payer.Unassigned ? Orange : Green)).ToArray());
+
+            summaryTable.ItemsSource = payers.Select(p => Summarize(p.Label, groups[p.Value]))
+                .Append(Summarize("Haushalt gesamt", allocations)).ToArray();
+        }
+
+        RefreshSummary();
+
+        Caption(panel, "Gebuchte Raten werden der aktuellen Zuordnung der Verpflichtung zugerechnet.");
+        SectionTitle(panel, "Ausgaben und Verpflichtungen zuordnen");
+        Caption(panel, "Wählt unter „Zahlt“, wer den Posten übernimmt. Die Auswahl wird direkt gespeichert. " +
+            "Bei verknüpften Ausgaben erfolgt die Zuordnung über die Verpflichtung.");
+        var table = Table(panel, rows, ("Posten", "Item.Name"), ("Kategorie", "Item.Category"),
+            ("Ausgaben", "Expenses"), ("Offen", "Planned"), ("Gebucht", "Booked"), ("Gesamt", "Total"));
+        table.Columns.Insert(2, PayerColumn());
     }
 
-    private void EditPayer(PaymentAllocation item, DateTime month)
+    private static PayerSummary Summarize(string name, IEnumerable<PaymentAllocation> allocations) =>
+        new(name, Money(allocations.Sum(x => x.Expenses)), Money(allocations.Sum(x => x.Planned)),
+            Money(allocations.Sum(x => x.Booked)), Money(allocations.Sum(x => x.Total)));
+
+    private static DataGridTemplateColumn PayerColumn()
     {
-        Edit($"Zuordnung · {item.Name}", form => AddPayerChoice(form, item.Payer),
-            form =>
-            {
-                var payer = ReadPayer(form);
-                return Change(d =>
-                {
-                    if (item.Kind == PaymentAllocationKind.Expense)
-                    {
-                        int index = d.Expenses.FindIndex(x => x.Id == item.Id);
-                        d.Expenses[index] = d.Expenses[index] with { Payer = payer };
-                    }
-                    else
-                    {
-                        int index = d.Obligations.FindIndex(x => x.Id == item.Id);
-                        d.Obligations[index] = d.Obligations[index] with { Payer = payer, UpdatedAt = DateTime.Now };
-                    }
-                });
-            });
-        ShowPayerPlanning(month);
+        var picker = new FrameworkElementFactory(typeof(ComboBox));
+        picker.SetValue(ItemsControl.ItemsSourceProperty, PayerChoices);
+        picker.SetValue(ItemsControl.DisplayMemberPathProperty, nameof(PayerChoice.Label));
+        picker.SetValue(Selector.SelectedValuePathProperty, nameof(PayerChoice.Value));
+        picker.SetValue(FrameworkElement.MinHeightProperty, 28d);
+        picker.SetValue(Control.PaddingProperty, new Thickness(6, 2, 4, 2));
+        picker.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(PayerRow.AccessibleName)));
+        picker.SetBinding(Selector.SelectedValueProperty, new Binding(nameof(PayerRow.SelectedPayer))
+        {
+            Mode = BindingMode.TwoWay,
+            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+        });
+
+        return new DataGridTemplateColumn
+        {
+            Header = "Zahlt", Width = 190,
+            CellTemplate = new DataTemplate { VisualTree = picker }
+        };
     }
+
+    private bool SavePayer(PaymentAllocation item, Payer payer) => Change(d =>
+    {
+        if (item.Kind == PaymentAllocationKind.Expense)
+        {
+            int index = d.Expenses.FindIndex(x => x.Id == item.Id);
+            d.Expenses[index] = d.Expenses[index] with { Payer = payer };
+        }
+        else
+        {
+            int index = d.Obligations.FindIndex(x => x.Id == item.Id);
+            d.Obligations[index] = d.Obligations[index] with { Payer = payer, UpdatedAt = DateTime.Now };
+        }
+    });
 }
