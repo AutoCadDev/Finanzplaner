@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -11,10 +12,12 @@ namespace Finanzplaner_Wpf;
 public partial class MainWindow : Window
 {
     internal static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
-    internal static readonly Brush Navy = new SolidColorBrush(Color.FromRgb(22, 50, 79));
-    internal static readonly Brush Green = new SolidColorBrush(Color.FromRgb(46, 125, 50));
-    internal static readonly Brush Red = new SolidColorBrush(Color.FromRgb(198, 40, 40));
-    internal static readonly Brush Orange = new SolidColorBrush(Color.FromRgb(168, 85, 0));
+    private static Brush ThemeBrush(string key) => (Brush)Application.Current.FindResource(key);
+    internal static Brush Navy => ThemeBrush("InkBrush");
+    internal static Brush Green => ThemeBrush("AccentBrush");
+    private static Brush Muted => ThemeBrush("MutedBrush");
+    private static readonly Brush Red = new SolidColorBrush(Color.FromRgb(166, 48, 62));
+    private static readonly Brush Orange = new SolidColorBrush(Color.FromRgb(141, 85, 24));
     private readonly DataStorageService storage = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Finanzplaner", "finanzen.json"));
@@ -112,65 +115,116 @@ public partial class MainWindow : Window
 
     private StackPanel OpenPage(string title, string? description = null)
     {
-        var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 32, FontWeight = FontWeights.Bold, Foreground = Navy });
-        if (description is not null)
-            panel.Children.Add(new TextBlock
-            {
-                Text = description, Foreground = Brushes.DarkSlateGray, FontSize = 15,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10)
-            });
+        var navigation = MainNavigation.Children.OfType<RadioButton>()
+            .FirstOrDefault(button => Equals(button.Content, title));
+        if (navigation is not null)
+            navigation.IsChecked = true;
 
-        InhaltsBereich.Children.Clear();
-        InhaltsBereich.Children.Add(new ScrollViewer
+        var header = new StackPanel();
+        header.Children.Add(new TextBlock
         {
-            Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            Text = title, FontSize = 31, FontWeight = FontWeights.SemiBold,
+            Foreground = Navy, TextWrapping = TextWrapping.Wrap
         });
+        if (description is not null)
+            Caption(header, description);
+
+        var layout = new DockPanel();
+        var headerCard = new Border
+        {
+            Background = ThemeBrush("SurfaceBrush"), BorderBrush = ThemeBrush("StrokeBrush"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(30, 21, 30, 15), Child = header
+        };
+        DockPanel.SetDock(headerCard, Dock.Top);
+        layout.Children.Add(headerCard);
+        var panel = new StackPanel { Margin = new Thickness(30, 21, 30, 26) };
+        layout.Children.Add(new ScrollViewer
+        {
+            Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        });
+        InhaltsBereich.Children.Clear();
+        InhaltsBereich.Children.Add(layout);
         return panel;
     }
 
     private static WrapPanel Actions(Panel parent)
     {
-        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 8) };
+        var row = new WrapPanel { Margin = new Thickness(0, 9, 0, 7) };
         parent.Children.Add(row);
         return row;
     }
 
     private static Button AddButton(Panel panel, string title, Action run, Brush? color = null)
     {
-        var button = new Button
+        var button = new Button { Content = title, Margin = new Thickness(0, 0, 8, 7) };
+        if (color == Red)
         {
-            Content = title, Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 6),
-            Background = color ?? Navy, Foreground = Brushes.White
-        };
+            button.Foreground = Red;
+            button.Background = new SolidColorBrush(Color.FromRgb(255, 246, 247));
+            button.BorderBrush = new SolidColorBrush(Color.FromRgb(241, 209, 215));
+        }
+        else if (color is not null)
+        {
+            button.Background = color;
+            button.BorderBrush = color;
+            button.Foreground = Brushes.White;
+        }
+
         button.Click += (_, _) => run();
         panel.Children.Add(button);
         return button;
     }
 
+    private static Border Surface(UIElement content, Thickness padding, Thickness margin) => new()
+    {
+        Child = content, Background = ThemeBrush("SurfaceBrush"), BorderBrush = ThemeBrush("StrokeBrush"),
+        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+        Padding = padding, Margin = margin
+    };
+
     private static void Cards(Panel panel, params (string Title, string Value, Brush Color)[] values)
     {
-        var row = Actions(panel);
+        var row = new UniformGrid { Columns = 1, Margin = new Thickness(0, 0, -10, 4) };
+        row.SizeChanged += (_, e) =>
+        {
+            int columns = Math.Clamp((int)(e.NewSize.Width / 212), 1, Math.Min(values.Length, 4));
+            if (columns != row.Columns)
+                row.Columns = columns;
+        };
         foreach (var value in values)
         {
             var card = new StackPanel();
-            card.Children.Add(new TextBlock { Text = value.Title, Foreground = Brushes.DarkSlateGray });
+            card.Children.Add(new Border
+            {
+                Background = value.Color, Height = 3, Width = 24, CornerRadius = new CornerRadius(2),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10)
+            });
             card.Children.Add(new TextBlock
             {
-                Text = value.Value, FontSize = 22, FontWeight = FontWeights.Bold,
-                Foreground = value.Color, TextWrapping = TextWrapping.Wrap
+                Text = value.Title, Foreground = Muted, FontWeight = FontWeights.Medium,
+                TextWrapping = TextWrapping.Wrap
             });
-            row.Children.Add(new Border
+            card.Children.Add(new TextBlock
             {
-                Background = Brushes.White, Width = 205, CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14), Margin = new Thickness(0, 0, 10, 10), Child = card
+                Text = value.Value, FontSize = 23, FontWeight = FontWeights.SemiBold,
+                Foreground = Navy, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0)
             });
+            row.Children.Add(Surface(card, new Thickness(16, 13, 16, 14), new Thickness(0, 0, 10, 10)));
         }
+        panel.Children.Add(row);
     }
 
     private static void Caption(Panel panel, string text) => panel.Children.Add(new TextBlock
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6)
+        Text = text, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 5)
+    });
+
+    private static void SectionTitle(Panel panel, string text) => panel.Children.Add(new TextBlock
+    {
+        Text = text, Foreground = Navy, FontSize = 17, FontWeight = FontWeights.SemiBold,
+        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5)
     });
 
     private static DataGrid Table(Panel panel, System.Collections.IEnumerable rows,
@@ -179,18 +233,19 @@ public partial class MainWindow : Window
         var grid = new DataGrid
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false,
-            SelectionMode = DataGridSelectionMode.Single, ItemsSource = rows, MaxHeight = 440,
-            HeadersVisibility = DataGridHeadersVisibility.Column, AlternatingRowBackground = Brushes.AliceBlue,
-            Margin = new Thickness(0, 8, 0, 10)
+            SelectionMode = DataGridSelectionMode.Single, ItemsSource = rows, MaxHeight = 486,
+            HeadersVisibility = DataGridHeadersVisibility.Column
         };
         foreach (var column in columns)
             grid.Columns.Add(new DataGridTextColumn
             {
                 Header = column.Title, Binding = new System.Windows.Data.Binding(column.Property),
-                MinWidth = 75
+                MinWidth = 86,
+                Width = columns.Length <= 7 && column.Equals(columns[^1])
+                    ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto
             });
 
-        panel.Children.Add(grid);
+        panel.Children.Add(Surface(grid, new Thickness(6), new Thickness(0, 2, 0, 12)));
         return grid;
     }
 
@@ -213,18 +268,22 @@ public partial class MainWindow : Window
     private void ShowIncome()
     {
         var panel = OpenPage("Einnahmen", "Trage hier deine monatlichen Einnahmen ein.");
-        var form = new FinanceForm(panel);
+        Cards(panel, ("Monatliche Gesamteinnahmen", Money(data.Income.Values.Sum()), Green));
+        var incomeForm = new StackPanel { MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
+        SectionTitle(incomeForm, "Einnahmequellen");
+        var form = new FinanceForm(incomeForm);
         var names = IncomeNames.Union(data.Income.Keys).ToArray();
         foreach (string name in names)
-            form.Text(name, data.Income.GetValueOrDefault(name).ToString("N2"), 300);
+            form.Text(name, data.Income.GetValueOrDefault(name).ToString("N2"), 340);
 
-        AddButton(Actions(panel), "Einnahmen speichern", () =>
+        panel.Children.Add(Surface(incomeForm, new Thickness(20), new Thickness(0, 4, 0, 10)));
+        AddButton(Actions(incomeForm), "Einnahmen speichern", () =>
         {
             try
             {
                 var income = names.ToDictionary(x => x, x => form.Amount(x));
                 if (Change(d => d.Income = income))
-                    MessageBox.Show(this, $"Gesamteinnahmen  {Money(income.Values.Sum())}", "Einnahmen gespeichert");
+                    ShowIncome();
             }
             catch (FormatException ex) { Error(ex.Message); }
         }, Green);
@@ -232,7 +291,10 @@ public partial class MainWindow : Window
 
     private void ShowSettings()
     {
-        var panel = OpenPage("Einstellungen");
+        var page = OpenPage("Einstellungen", "Verwalte den lokalen Datenspeicher und deine Sicherungen.");
+        var panel = new StackPanel();
+        page.Children.Add(Surface(panel, new Thickness(20), new Thickness(0, 0, 0, 10)));
+        SectionTitle(panel, "Lokale Datensicherung");
         if (recoveryRequired)
             Caption(panel, "Der Datenspeicher konnte nicht geöffnet werden. Prüfe die Meldung oder stelle eine Sicherung wieder her.");
         Caption(panel, storage.Path);

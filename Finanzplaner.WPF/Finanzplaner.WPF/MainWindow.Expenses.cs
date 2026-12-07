@@ -11,17 +11,30 @@ public partial class MainWindow
     {
         var window = new Window
         {
-            Owner = this, Title = title, Width = 510, MaxHeight = Math.Min(ActualHeight, 820),
+            Owner = this, Title = title, Width = 530, MaxHeight = Math.Min(ActualHeight, 820),
             SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Background, Language = Language, ShowInTaskbar = false
+            Background = Background, Foreground = Foreground, Language = Language, ShowInTaskbar = false,
+            FontFamily = FontFamily, FontSize = FontSize, UseLayoutRounding = true
         };
-        var body = new StackPanel { Margin = new Thickness(22) };
-        window.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var layout = new DockPanel();
+        window.Content = layout;
+        var heading = new TextBlock
+        {
+            Text = title, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(22, 16, 22, 12),
+            TextWrapping = TextWrapping.Wrap, Foreground = Navy
+        };
+        DockPanel.SetDock(heading, Dock.Top);
+        layout.Children.Add(heading);
+        var footer = new StackPanel { Margin = new Thickness(22, 0, 22, 6) };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        layout.Children.Add(footer);
+        var feedback = new TextBlock { Foreground = Red, TextWrapping = TextWrapping.Wrap };
+        footer.Children.Add(feedback);
+        var actions = Actions(footer);
+        var body = new StackPanel { Margin = new Thickness(22, 0, 22, 4) };
+        layout.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var form = new FinanceForm(body);
         fields(form);
-        var feedback = new TextBlock { Foreground = Red, TextWrapping = TextWrapping.Wrap };
-        body.Children.Add(feedback);
-        var actions = Actions(body);
         AddButton(actions, "Speichern", () =>
         {
             try

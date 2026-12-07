@@ -3,62 +3,54 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Finanzplaner"
         Icon="Assets/Finanzplaner.ico"
-        Height="720"
-        Width="1200"
-        MinHeight="600"
-        MinWidth="900"
+        Height="760" Width="1240" MinHeight="600" MinWidth="900"
         WindowStartupLocation="CenterScreen"
-        Background="#F5F7FA">
-    
-    
-    <Grid OpacityMask="Black">
-
+        FontFamily="Segoe UI" FontSize="13"
+        Foreground="{StaticResource InkBrush}"
+        Background="{StaticResource CanvasBrush}"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="238"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Navigation links -->
-        <Border Grid.Column="0"
-                Background="#16324F">
+        <Border Background="#142337">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="MainNavigation" Margin="15,28,15,20">
+                    <Grid Margin="7,0,0,30">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="37"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="34" Height="34" HorizontalAlignment="Left"
+                                CornerRadius="10" Background="#14665E">
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="Finanzplaner" FontSize="21" FontWeight="SemiBold"
+                                   Foreground="White" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
 
-            <StackPanel Margin="20">
-
-                <TextBlock Text="FINANZPLANER"
-                           Foreground="White"
-                           FontSize="22"
-                           FontWeight="Bold"
-                           Margin="0,15,0,25" FontFamily="Comic Sans MS"/>
-
-                <Button Content="Dashboard"
-                        Height="50"
-                        Margin="0,0,0,10"
-                        Click="DashboardButton_Click" Background="#FFBBAAAA"/>
-
-                <Button Content="Einnahmen"
-                        Height="50"
-                        Margin="0,0,0,10"
-                        Click="EinnahmenButton_Click" Background="#FF5DB138"/>
-
-                <Button Content="Ausgaben"
-                        Height="50"
-                        Margin="0,0,0,10"
-                        Click="AusgabenButton_Click" Background="#FFED2D2D"/>
-
-                <Button Content="Zahlungsverpflichtungen" Height="50" Margin="0,0,0,10"
-                        Click="Obligations_Click" Background="#FFF1C28A"/>
-                <Button Content="Finanzprognose" Height="50" Margin="0,0,0,10"
-                        Click="Forecast_Click" Background="#FFB7CFDF"/>
-                <Button Content="Sparübersicht" Height="50" Margin="0,0,0,10"
-                        Click="Savings_Click" Background="#FFC9DFD1"/>
-                <Button Content="Einstellungen" Height="50" Margin="0,0,0,10"
-                        Click="Settings_Click" Background="#FFE2E8ED"/>
-
-                
-            </StackPanel>
-
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Dashboard"
+                                 Tag="&#xE80F;" Click="DashboardButton_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Einnahmen"
+                                 Tag="&#xE74B;" Click="EinnahmenButton_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Ausgaben"
+                                 Tag="&#xE756;" Click="AusgabenButton_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Zahlungsverpflichtungen"
+                                 Tag="&#xE8A5;" Click="Obligations_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzprognose"
+                                 Tag="&#xE9D9;" Click="Forecast_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Sparübersicht"
+                                 Tag="&#xE825;" Click="Savings_Click"/>
+                    <Border Background="#34495F" Height="1" Margin="10,14,10,14"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Einstellungen"
+                                 Tag="&#xE713;" Click="Settings_Click"/>
+                </StackPanel>
+            </ScrollViewer>
         </Border>
 
-        <Grid x:Name="InhaltsBereich" Grid.Column="1" Margin="35"/>
+        <Grid x:Name="InhaltsBereich" Grid.Column="1"/>
     </Grid>
 </Window>

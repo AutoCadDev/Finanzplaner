@@ -12,15 +12,15 @@ internal sealed class FinanceForm(Panel panel)
     private void Add(string name, Control control)
     {
         fields.Add(name, control);
-        var label = new Label { Content = name, Target = control, Padding = new Thickness(0, 4, 0, 2) };
+        var label = new Label { Content = name, Target = control, Padding = new Thickness(0, 4, 0, 5), FontWeight = FontWeights.Medium };
         panel.Children.Add(label);
-        control.MinHeight = 30;
-        control.Margin = new Thickness(0, 0, 0, 8);
+        control.MinHeight = 38;
+        control.Margin = new Thickness(0, 0, 0, 10);
         panel.Children.Add(control);
     }
 
     public void Text(string name, string? value = "", double width = double.NaN) =>
-        Add(name, new TextBox { Text = value ?? "", Width = width, Padding = new Thickness(6),
+        Add(name, new TextBox { Text = value ?? "", Width = width,
             HorizontalAlignment = double.IsNaN(width) ? HorizontalAlignment.Stretch : HorizontalAlignment.Left });
 
     public void Date(string name, DateTime? value)

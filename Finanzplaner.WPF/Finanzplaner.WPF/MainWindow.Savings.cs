@@ -16,7 +16,7 @@ public partial class MainWindow
     {
         var panel = OpenPage("Sparübersicht",
             "Verfolge deine Sparziele und erfasse Depotstände von Trade Republic.");
-        Caption(panel, "Sparziele");
+        SectionTitle(panel, "Sparziele");
         Cards(panel,
             ("Für Ziele erfasst", Money(data.SavingsGoals.Sum(x => x.Saved)), Green),
             ("Bis zu den Zielen offen", Money(data.SavingsGoals.Sum(x => x.Remaining)), Navy),
@@ -54,7 +54,7 @@ public partial class MainWindow
                 ShowSavings();
         }, Red);
 
-        Caption(panel, "Trade Republic");
+        SectionTitle(panel, "Trade Republic");
         var snapshots = data.PortfolioSnapshots.OrderByDescending(x => x.Date).ToArray();
         if (snapshots.FirstOrDefault() is PortfolioSnapshot latest)
         {
@@ -89,7 +89,7 @@ public partial class MainWindow
         {
             var ordered = snapshots.Reverse().ToArray();
             AddChart(panel, "Verlauf der erfassten Depotstände", ordered.Select(x => Date(x.Date)).ToArray(),
-                Line("Depot gesamt", ordered.Select(x => x.Total), new SKColor(46, 125, 50)));
+                Line("Depot gesamt", ordered.Select(x => x.Total), new SKColor(11, 106, 96)));
         }
     }
 

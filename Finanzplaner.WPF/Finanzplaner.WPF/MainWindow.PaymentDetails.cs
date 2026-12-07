@@ -53,7 +53,7 @@ public partial class MainWindow
         style.Triggers.Add(overdue);
         planTable.RowStyle = style;
 
-        Caption(panel, "Zahlungshistorie");
+        SectionTitle(panel, "Zahlungshistorie");
         var bookingActions = Actions(panel);
         var bookings = Table(panel, actual.Select(x => new BookingRow(x, Date(x.PaymentDate), Money(x.Amount),
             x.Type == PaymentType.ReguläreRate ? "Reguläre Rate" : "Sondertilgung")).ToArray(),
@@ -81,7 +81,7 @@ public partial class MainWindow
                 ShowObligationDetail(data.Obligations.First(x => x.Id == item.Id));
         }, Red);
 
-        Caption(panel, "Geplante Sondertilgungen");
+        SectionTitle(panel, "Geplante Sondertilgungen");
         var specialActions = Actions(panel);
         var specialTable = Table(panel, data.PlannedRepayments.Where(x => x.ObligationId == item.Id)
             .OrderBy(x => x.Date).Select(x => new SpecialRow(x, Date(x.Date), Money(x.Amount))).ToArray(),

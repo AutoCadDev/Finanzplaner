@@ -61,22 +61,22 @@ public partial class MainWindow
             ("Gebuchte Raten", "Paid"), ("Gebuchte Sondertilgungen", "PaidSpecial"),
             ("Überschuss", "Surplus"), ("Restschuld", "Debt"), ("Frei werdende Monatsraten", "Relief"));
 
-        Caption(panel, "Finanzielle Meilensteine");
+        SectionTitle(panel, "Finanzielle Meilensteine");
         Table(panel, milestones.Select(x => new Milestone(x.EndDate!.Value.ToString("MMMM yyyy"),
             $"{x.Obligation.CreditorName} endet", Money(x.Obligation.MonthlyInstallment))).ToArray(),
             ("Zeitpunkt", "Month"), ("Ereignis", "Event"), ("Monatliche Entlastung", "Relief"));
 
         string[] labels = rows.Select(x => x.Month.ToString("MM/yy")).ToArray();
         AddChart(panel, "Ratenbelastung und frei werdende Raten", labels,
-            Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), new SKColor(168, 85, 0)),
-            Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), new SKColor(46, 125, 50)));
+            Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), new SKColor(166, 109, 46)),
+            Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), new SKColor(11, 106, 96)));
         AddChart(panel, "Entwicklung der gesamten Restschuld", labels,
-            Line("Restschuld", rows.Select(x => x.RemainingDebt), new SKColor(198, 40, 40)));
+            Line("Restschuld", rows.Select(x => x.RemainingDebt), new SKColor(166, 48, 62)));
         AddChart(panel, "Entwicklung des Monatsüberschusses", labels,
-            Line("Überschuss", rows.Select(x => x.Surplus), new SKColor(21, 101, 192)));
+            Line("Überschuss", rows.Select(x => x.Surplus), new SKColor(49, 104, 170)));
         AddChart(panel, "Einnahmen gegenüber Ausgaben", labels,
-            Columns("Einnahmen", rows.Select(x => x.Income), new SKColor(46, 125, 50)),
-            Columns("Ausgaben", rows.Select(x => x.Outflow), new SKColor(198, 40, 40)));
+            Columns("Einnahmen", rows.Select(x => x.Income), new SKColor(11, 106, 96)),
+            Columns("Ausgaben", rows.Select(x => x.Outflow), new SKColor(166, 48, 62)));
     }
 
     private void ShowDashboard()
@@ -123,10 +123,12 @@ public partial class MainWindow
         }, Red);
 
         AddChart(panel, "Einnahmen gegen Ausgaben", new[] { month.Month.ToString("MMMM yyyy") },
-            Columns("Einnahmen", new[] { month.Income }, new SKColor(46, 125, 50)),
-            Columns("Ausgaben", new[] { month.Outflow }, new SKColor(198, 40, 40)));
+            Columns("Einnahmen", new[] { month.Income }, new SKColor(11, 106, 96)),
+            Columns("Ausgaben", new[] { month.Outflow }, new SKColor(166, 48, 62)));
 
-        Caption(panel, "Verteilung der Ausgaben");
+        var expenseChart = new StackPanel();
+        SectionTitle(expenseChart, "Verteilung der Ausgaben");
+        panel.Children.Add(Surface(expenseChart, new Thickness(16, 4, 16, 14), new Thickness(0, 0, 0, 12)));
         var expenses = data.Expenses.Where(x => x.Amount > 0 && FinancialForecastService.DueIn(x, month.Month))
             .GroupBy(x => x.Category)
             .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).ToList();
@@ -136,16 +138,16 @@ public partial class MainWindow
             expenses.Add(("Sondertilgungen", month.PlannedRepayments + month.PaidRepayments));
 
         if (expenses.Count > 0)
-            panel.Children.Add(new PieChart
+            expenseChart.Children.Add(new PieChart
             {
-                Height = 350, LegendPosition = LegendPosition.Right,
+                Height = 325, LegendPosition = LegendPosition.Bottom,
                 Series = expenses.Select(x => new PieSeries<double>
                 {
                     Name = x.Name, Values = new[] { (double)x.Amount }
                 }).ToArray()
             });
         else
-            Caption(panel, "Für diesen Monat sind keine Ausgaben erfasst.");
+            Caption(expenseChart, "Für diesen Monat sind keine Ausgaben erfasst.");
     }
 
     private static ISeries Line(string name, IEnumerable<decimal> values, SKColor color) => new LineSeries<double>
@@ -162,15 +164,14 @@ public partial class MainWindow
 
     private static void AddChart(Panel panel, string title, string[] labels, params ISeries[] series)
     {
-        panel.Children.Add(new TextBlock
-        {
-            Text = title, FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 20, 0, 8)
-        });
-        panel.Children.Add(new CartesianChart
+        var chartPanel = new StackPanel();
+        SectionTitle(chartPanel, title);
+        chartPanel.Children.Add(new CartesianChart
         {
             Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
             XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
             YAxes = new[] { new Axis { Labeler = value => value.ToString("C0", German) } }
         });
+        panel.Children.Add(Surface(chartPanel, new Thickness(16, 4, 16, 12), new Thickness(0, 5, 0, 12)));
     }
 }
