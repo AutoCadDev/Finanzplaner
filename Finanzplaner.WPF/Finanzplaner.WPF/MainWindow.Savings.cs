@@ -1,0 +1,155 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using SkiaSharp;
+
+namespace Finanzplaner_Wpf;
+
+public partial class MainWindow
+{
+    private sealed record GoalRow(SavingsGoal Goal, string Target, string Saved, string Remaining,
+        string Contribution, string TargetDate, string ProgressLabel, double Progress);
+    private sealed record SnapshotRow(PortfolioSnapshot Snapshot, string Date, string Securities,
+        string Cash, string Total);
+
+    private void ShowSavings()
+    {
+        var panel = OpenPage("Sparübersicht",
+            "Verfolge deine Sparziele und erfasse Depotstände von Trade Republic.");
+        Caption(panel, "Sparziele");
+        Cards(panel,
+            ("Für Ziele erfasst", Money(data.SavingsGoals.Sum(x => x.Saved)), Green),
+            ("Bis zu den Zielen offen", Money(data.SavingsGoals.Sum(x => x.Remaining)), Navy),
+            ("Geplante Sparrate / Monat", Money(data.SavingsGoals.Sum(x => x.MonthlyContribution)), Navy));
+        Caption(panel, "Sparraten dienen hier der Zielplanung. Dein Monatsüberschuss bleibt davon unberührt.");
+
+        var actions = Actions(panel);
+        var goals = Table(panel, data.SavingsGoals.Select(x => new GoalRow(x, Money(x.Target), Money(x.Saved),
+            Money(x.Remaining), Money(x.MonthlyContribution), Date(x.TargetDate),
+            x.Remaining == 0 ? "Erreicht" : $"{x.Progress:N1} %", (double)x.Progress)).ToArray(),
+            ("Sparziel", "Goal.Name"), ("Zielbetrag", "Target"), ("Gespart", "Saved"), ("Noch offen", "Remaining"),
+            ("Sparrate / Monat", "Contribution"), ("Zieldatum", "TargetDate"), ("Stand", "ProgressLabel"));
+        var progress = new FrameworkElementFactory(typeof(ProgressBar));
+        progress.SetValue(FrameworkElement.HeightProperty, 14d);
+        progress.SetValue(Control.ForegroundProperty, Green);
+        progress.SetBinding(ProgressBar.ValueProperty, new Binding("Progress") { Mode = BindingMode.OneWay });
+        goals.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "Fortschritt", MinWidth = 100, CellTemplate = new DataTemplate { VisualTree = progress }
+        });
+
+        AddButton(actions, "+ Sparziel hinzufügen", () => EditSavingsGoal(null), Green);
+        AddButton(actions, "Sparziel bearbeiten", () =>
+        {
+            if (goals.SelectedItem is GoalRow row)
+                EditSavingsGoal(row.Goal);
+            else
+                Error("Bitte wähle ein Sparziel aus.");
+        });
+        AddButton(actions, "Sparziel löschen", () =>
+        {
+            if (goals.SelectedItem is not GoalRow row)
+                Error("Bitte wähle ein Sparziel aus.");
+            else if (Confirm($"Sparziel „{row.Goal.Name}“ löschen?") && Change(d => d.SavingsGoals.Remove(row.Goal)))
+                ShowSavings();
+        }, Red);
+
+        Caption(panel, "Trade Republic");
+        var snapshots = data.PortfolioSnapshots.OrderByDescending(x => x.Date).ToArray();
+        if (snapshots.FirstOrDefault() is PortfolioSnapshot latest)
+        {
+            Caption(panel, $"Zuletzt erfasster Depotstand vom {Date(latest.Date)}");
+            Cards(panel, ("Wertpapiere", Money(latest.Securities), Navy),
+                ("Verrechnungsguthaben", Money(latest.Cash), Navy), ("Depot gesamt", Money(latest.Total), Green));
+        }
+
+        Caption(panel, "Trage Wertpapierwert und verfügbares Guthaben getrennt ein. Depotstände und Sparziele werden separat ausgewiesen.");
+        var depotActions = Actions(panel);
+        var portfolio = Table(panel, snapshots.Select(x => new SnapshotRow(x, Date(x.Date), Money(x.Securities),
+            Money(x.Cash), Money(x.Total))).ToArray(),
+            ("Stichtag", "Date"), ("Wertpapiere", "Securities"), ("Verrechnungsguthaben", "Cash"), ("Gesamtwert", "Total"));
+
+        AddButton(depotActions, "+ Depotstand erfassen", () => EditPortfolioSnapshot(null), Green);
+        AddButton(depotActions, "Depotstand bearbeiten", () =>
+        {
+            if (portfolio.SelectedItem is SnapshotRow row)
+                EditPortfolioSnapshot(row.Snapshot);
+            else
+                Error("Bitte wähle einen Depotstand aus.");
+        });
+        AddButton(depotActions, "Depotstand löschen", () =>
+        {
+            if (portfolio.SelectedItem is not SnapshotRow row)
+                Error("Bitte wähle einen Depotstand aus.");
+            else if (Confirm($"Depotstand vom {row.Date} löschen?") && Change(d => d.PortfolioSnapshots.Remove(row.Snapshot)))
+                ShowSavings();
+        }, Red);
+
+        if (snapshots.Length >= 2)
+        {
+            var ordered = snapshots.Reverse().ToArray();
+            AddChart(panel, "Verlauf der erfassten Depotstände", ordered.Select(x => Date(x.Date)).ToArray(),
+                Line("Depot gesamt", ordered.Select(x => x.Total), new SKColor(46, 125, 50)));
+        }
+    }
+
+    private void EditSavingsGoal(SavingsGoal? original)
+    {
+        const string name = "Bezeichnung", target = "Zielbetrag", saved = "Bereits gespart",
+            monthly = "Geplante monatliche Sparrate", date = "Zieldatum (optional)";
+        var goal = original ?? new SavingsGoal(Guid.NewGuid(), "", 0, 0, 0, null);
+        Edit(original is null ? "Sparziel hinzufügen" : "Sparziel bearbeiten", form =>
+        {
+            form.Text(name, goal.Name);
+            form.Text(target, goal.Target.ToString("N2"));
+            form.Text(saved, goal.Saved.ToString("N2"));
+            form.Text(monthly, goal.MonthlyContribution.ToString("N2"));
+            form.Date(date, goal.TargetDate);
+        }, form =>
+        {
+            var modified = goal with
+            {
+                Name = form.Required(name), Target = form.Amount(target, positive: true),
+                Saved = form.Amount(saved), MonthlyContribution = form.Amount(monthly),
+                TargetDate = form.OptionalDate(date)
+            };
+            return Change(d =>
+            {
+                if (original is null)
+                    d.SavingsGoals.Add(modified);
+                else
+                    d.SavingsGoals[d.SavingsGoals.IndexOf(original)] = modified;
+            });
+        });
+        ShowSavings();
+    }
+
+    private void EditPortfolioSnapshot(PortfolioSnapshot? original)
+    {
+        const string date = "Stichtag", securities = "Wertpapierwert", cash = "Verrechnungsguthaben";
+        var snapshot = original ?? new PortfolioSnapshot(DateTime.Today, 0, 0);
+        Edit(original is null ? "Depotstand erfassen" : "Depotstand bearbeiten", form =>
+        {
+            form.Date(date, snapshot.Date);
+            form.Text(securities, snapshot.Securities.ToString("N2"));
+            form.Text(cash, snapshot.Cash.ToString("N2"));
+        }, form =>
+        {
+            DateTime day = form.RequiredDate(date);
+            if (day > DateTime.Today)
+                throw new FormatException("Der Stichtag darf nicht in der Zukunft liegen.");
+            if (data.PortfolioSnapshots.Any(x => x != original && x.Date.Date == day))
+                throw new FormatException("Für diesen Stichtag gibt es bereits einen Depotstand. Bitte bearbeite den vorhandenen Eintrag.");
+
+            var modified = new PortfolioSnapshot(day, form.Amount(securities), form.Amount(cash));
+            return Change(d =>
+            {
+                if (original is null)
+                    d.PortfolioSnapshots.Add(modified);
+                else
+                    d.PortfolioSnapshots[d.PortfolioSnapshots.IndexOf(original)] = modified;
+            });
+        });
+        ShowSavings();
+    }
+}

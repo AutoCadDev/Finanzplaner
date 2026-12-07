@@ -83,11 +83,28 @@ Equal(1650m, forecast[1].RemainingDebt, "Parallel laufende und auslaufende Verpf
 string folder = Path.Combine(Path.GetTempPath(), "Finanzplaner-Tests-" + Guid.NewGuid().ToString("N"));
 try
 {
+    Directory.CreateDirectory(folder);
     var store = new DataStorageService(Path.Combine(folder, "finanzen.json"));
     Equal(18, store.Load().Expenses.Count, "Alte Bezeichnungen bei Erststart");
+    File.WriteAllText(store.Path, """{"Version":1,"Income":{"Test-Einnahmen":3000}}""");
+    var legacy = store.Load();
+    Equal(3000m, legacy.Income["Test-Einnahmen"], "Datenstand vor der Sparübersicht");
+    Equal(0, legacy.SavingsGoals.Count, "Leere Sparziele für vorhandene Dateien");
+    Equal(0, legacy.PortfolioSnapshots.Count, "Leere Depotstände für vorhandene Dateien");
+
+    var goal = new SavingsGoal(Guid.NewGuid(), "Test-Ziel", 1000, 250, 50, null);
+    var snapshot = new PortfolioSnapshot(today, 1250, 75);
+    Equal(25m, goal.Progress, "Sparfortschritt");
+    Equal(750m, goal.Remaining, "Offener Sparbetrag");
+    Equal(100m, (goal with { Saved = 1200 }).Progress, "Erreichtes Sparziel");
+    Equal(1325m, snapshot.Total, "Depotgesamtwert");
+    state.SavingsGoals.Add(goal);
+    state.PortfolioSnapshots.Add(snapshot);
     state.Categories.Add("Test");
     store.Save(state);
     var reopened = store.Load();
+    Equal(goal, reopened.SavingsGoals.Single(), "Sparziel nach Neustart");
+    Equal(snapshot, reopened.PortfolioSnapshots.Single(), "Depotstand nach Neustart");
     Equal(4, reopened.Expenses.Count, "Ausgaben nach Neustart");
     Equal("Test", reopened.Categories.Last(), "Eigene Kategorie nach Neustart");
     Equal(2, reopened.Obligations.Count, "Verpflichtungen nach Neustart");

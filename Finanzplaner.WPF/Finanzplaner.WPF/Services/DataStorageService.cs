@@ -20,7 +20,8 @@ public sealed class DataStorageService
             throw new InvalidDataException("Die Datei hat ein unbekanntes Finanzplaner-Datenformat.");
 
         if (data.Income is null || data.Categories is null || data.Expenses is null ||
-            data.Obligations is null || data.Payments is null || data.PlannedRepayments is null)
+            data.Obligations is null || data.Payments is null || data.PlannedRepayments is null ||
+            data.SavingsGoals is null || data.PortfolioSnapshots is null)
             throw new InvalidDataException("Die Datei enthält unvollständige Finanzdaten.");
 
         var obligations = data.Obligations.ToDictionary(x => x.Id);
@@ -35,6 +36,11 @@ public sealed class DataStorageService
             data.Payments.Any(x => x.Amount <= 0 || !Enum.IsDefined(x.Type) ||
                 !obligations.ContainsKey(x.ObligationId)) ||
             data.PlannedRepayments.Any(x => x.Amount <= 0 || !obligations.ContainsKey(x.ObligationId)) ||
+            data.SavingsGoals.Select(x => x.Id).Distinct().Count() != data.SavingsGoals.Count ||
+            data.SavingsGoals.Any(x => string.IsNullOrWhiteSpace(x.Name) || x.Target <= 0 ||
+                x.Saved < 0 || x.MonthlyContribution < 0) ||
+            data.PortfolioSnapshots.Select(x => x.Date.Date).Distinct().Count() != data.PortfolioSnapshots.Count ||
+            data.PortfolioSnapshots.Any(x => x.Date > DateTime.Today || x.Securities < 0 || x.Cash < 0) ||
             data.Income.Values.Any(x => x < 0) ||
             data.Payments.Any(x => x.PaymentDate.Date > DateTime.Today) ||
             data.Obligations.Any(x =>

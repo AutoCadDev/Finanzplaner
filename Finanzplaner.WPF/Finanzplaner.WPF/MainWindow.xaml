@@ -28,7 +28,7 @@
                            Foreground="White"
                            FontSize="22"
                            FontWeight="Bold"
-                           Margin="0,15,0,40" FontFamily="Comic Sans MS"/>
+                           Margin="0,15,0,25" FontFamily="Comic Sans MS"/>
 
                 <Button Content="Dashboard"
                         Height="50"
@@ -49,6 +49,8 @@
                         Click="Obligations_Click" Background="#FFF1C28A"/>
                 <Button Content="Finanzprognose" Height="50" Margin="0,0,0,10"
                         Click="Forecast_Click" Background="#FFB7CFDF"/>
+                <Button Content="Sparübersicht" Height="50" Margin="0,0,0,10"
+                        Click="Savings_Click" Background="#FFC9DFD1"/>
                 <Button Content="Einstellungen" Height="50" Margin="0,0,0,10"
                         Click="Settings_Click" Background="#FFE2E8ED"/>
 

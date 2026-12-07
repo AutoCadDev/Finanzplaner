@@ -76,6 +76,8 @@ public partial class MainWindow : Window
             Obligations = new(data.Obligations),
             Payments = new(data.Payments),
             PlannedRepayments = new(data.PlannedRepayments),
+            SavingsGoals = new(data.SavingsGoals),
+            PortfolioSnapshots = new(data.PortfolioSnapshots),
             ForecastMonths = data.ForecastMonths
         };
         edit(changed);
@@ -197,6 +199,7 @@ public partial class MainWindow : Window
     private void AusgabenButton_Click(object sender, RoutedEventArgs e) => Open(ShowExpenses);
     private void Obligations_Click(object sender, RoutedEventArgs e) => Open(() => ShowObligations());
     private void Forecast_Click(object sender, RoutedEventArgs e) => Open(ShowForecast);
+    private void Savings_Click(object sender, RoutedEventArgs e) => Open(ShowSavings);
     private void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings();
 
     private void Open(Action show)

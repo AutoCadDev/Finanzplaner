@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Finanzplaner_Wpf;
 
 public enum PaymentInterval { Einmalig, Monatlich, Vierteljährlich, Halbjährlich, Jährlich }
@@ -22,6 +24,21 @@ public sealed record PaymentTransaction(Guid Id, Guid ObligationId, DateTime Pay
 
 public sealed record PlannedRepayment(Guid Id, Guid ObligationId, DateTime Date, decimal Amount);
 
+public sealed record SavingsGoal(Guid Id, string Name, decimal Target, decimal Saved,
+    decimal MonthlyContribution, DateTime? TargetDate)
+{
+    [JsonIgnore]
+    public decimal Remaining => Math.Max(0, Target - Saved);
+    [JsonIgnore]
+    public decimal Progress => Target > 0 ? Math.Min(Saved, Target) / Target * 100 : 0;
+}
+
+public sealed record PortfolioSnapshot(DateTime Date, decimal Securities, decimal Cash)
+{
+    [JsonIgnore]
+    public decimal Total => Securities + Cash;
+}
+
 public sealed class FinanceData
 {
     public int Version { get; set; } = 1;
@@ -35,6 +52,8 @@ public sealed class FinanceData
     public List<PaymentObligation> Obligations { get; set; } = new();
     public List<PaymentTransaction> Payments { get; set; } = new();
     public List<PlannedRepayment> PlannedRepayments { get; set; } = new();
+    public List<SavingsGoal> SavingsGoals { get; set; } = new();
+    public List<PortfolioSnapshot> PortfolioSnapshots { get; set; } = new();
     public int ForecastMonths { get; set; } = 12;
 
     public static FinanceData CreateDefault()

@@ -38,6 +38,21 @@ Die Geschäftslogik liegt in `Services`, die persistierten Datenstrukturen in
 `Models`. Die Ansichten ergänzen das bestehende WPF-Code-behind. Berechnete
 Kennzahlen entstehen beim Anzeigen aus den aktuellen Daten.
 
+## Sparübersicht
+
+Unter **Sparübersicht** kannst du Sparziele mit Zielbetrag, bisher erspartem
+Betrag, geplanter Monatsrate und optionalem Zieldatum erfassen. Der Fortschritt
+wird aus Zielbetrag und erspartem Betrag berechnet.
+
+Unter **Trade Republic** kannst du Wertpapierwert und verfügbares
+Verrechnungsguthaben je Stichtag manuell erfassen. Aus mehreren Ständen entsteht
+ein Verlauf. Der Depotwert kann sich durch Einzahlungen, Auszahlungen und
+Kursänderungen verändern. Er wird separat von den Sparzielen ausgewiesen.
+Sparraten bleiben Planwerte und verändern den Haushaltsüberschuss nicht.
+Die Spar- und Depotdaten werden zusammen mit den anderen Finanzdaten lokal
+gespeichert und gesichert. Vorhandene Finanzdateien öffnen sich mit leeren
+Sparzielen und Depotständen.
+
 ## Prüfen
 
 ```sh
