@@ -61,10 +61,13 @@ foreach (var status in new[] { ObligationStatus.Pausiert, ObligationStatus.Archi
     Equal(1850m, PaymentCalculationService.Remaining(state, stopped), $"Restschuld bleibt · {status}");
 }
 
-var second = Debt(300, 100, today, 15);
+state.Expenses[0] = annual with { Payer = Payer.JointAccount };
+state.Expenses[1] = monthly with { Payer = Payer.Ben };
+state.Obligations[0] = obligation with { Payer = Payer.Janett };
+var second = Debt(300, 100, today, 15) with { Payer = Payer.JointAccount };
 state.Obligations.Add(second);
 state.PlannedRepayments.Add(new PlannedRepayment(Guid.NewGuid(), second.Id, today.AddMonths(1), 200));
-var linked = monthly with { Id = Guid.NewGuid(), LinkedObligationId = second.Id, Amount = 100 };
+var linked = monthly with { Id = Guid.NewGuid(), LinkedObligationId = second.Id, Amount = 100, Payer = Payer.Ben };
 state.Expenses.Add(linked);
 var projections = state.Obligations.Select(x => PaymentCalculationService.Project(state, x, today)).ToArray();
 var forecast = FinancialForecastService.Build(state, today, 6, projections);
@@ -79,6 +82,19 @@ Equal(200m, forecast[1].RecurringExpenses, "Jahresausgabe im richtigen Monat");
 Equal(200m, forecast[1].PlannedRepayments, "Sondertilgung im richtigen Monat");
 Equal(100m, forecast[1].ReleasedInstallments, "Frei werdende Rate");
 Equal(1650m, forecast[1].RemainingDebt, "Parallel laufende und auslaufende Verpflichtungen");
+
+var allocations = PaymentAllocationService.ForMonth(state, today, today, projections).ToArray();
+Equal(80m, allocations.Where(x => x.Payer == Payer.Ben).Sum(x => x.Total), "Ausgaben von Ben");
+Equal(200m, allocations.Single(x => x.Payer == Payer.Janett).Booked, "Gebuchte Rate von Janett");
+Equal(100m, allocations.Where(x => x.Payer == Payer.JointAccount).Sum(x => x.Planned), "Offene Rate vom gemeinsamen Konto");
+Equal(25m, allocations.Single(x => x.Payer == Payer.Unassigned).Total, "Nicht zugeordnete Ausgabe");
+Equal(false, allocations.Any(x => x.Id == linked.Id), "Verknüpfte Ausgabe nur als Verpflichtung gezählt");
+Equal(0m, allocations.Single(x => x.Id == annual.Id).Total, "Jahresausgabe außerhalb des Fälligkeitsmonats");
+foreach (var entry in forecast)
+{
+    var monthAllocations = PaymentAllocationService.ForMonth(state, today, entry.Month, projections);
+    Equal(entry.Outflow, monthAllocations.Sum(x => x.Total), "Zuordnung entspricht der Monatsprognose");
+}
 
 string folder = Path.Combine(Path.GetTempPath(), "Finanzplaner-Tests-" + Guid.NewGuid().ToString("N"));
 try
@@ -105,6 +121,9 @@ try
     var reopened = store.Load();
     Equal(goal, reopened.SavingsGoals.Single(), "Sparziel nach Neustart");
     Equal(snapshot, reopened.PortfolioSnapshots.Single(), "Depotstand nach Neustart");
+    Equal(Payer.Ben, reopened.Expenses.Single(x => x.Id == monthly.Id).Payer, "Ausgabenzuordnung nach Neustart");
+    Equal(Payer.Janett, reopened.Obligations.Single(x => x.Id == obligation.Id).Payer, "Ratenzuordnung nach Neustart");
+    Equal(Payer.Unassigned, reopened.Expenses.Single(x => x.Id == once.Id).Payer, "Ohne Zuordnung nach Neustart");
     Equal(4, reopened.Expenses.Count, "Ausgaben nach Neustart");
     Equal("Test", reopened.Categories.Last(), "Eigene Kategorie nach Neustart");
     Equal(2, reopened.Obligations.Count, "Verpflichtungen nach Neustart");

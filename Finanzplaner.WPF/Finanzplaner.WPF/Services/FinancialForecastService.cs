@@ -9,6 +9,13 @@ public sealed record ForecastMonth(DateTime Month, decimal Income, decimal Recur
     public decimal Surplus => Income - Outflow;
 }
 
+public sealed record MonthlyPayments(decimal PlannedRates, decimal PlannedRepayments,
+    decimal PaidRates, decimal PaidRepayments)
+{
+    public decimal Planned => PlannedRates + PlannedRepayments;
+    public decimal Paid => PaidRates + PaidRepayments;
+}
+
 public static class FinancialForecastService
 {
     public static bool Included(Expense expense) => expense.IsActive && expense.LinkedObligationId is null;
@@ -37,6 +44,19 @@ public static class FinancialForecastService
             (interval == 0 ? difference == 0 : difference % interval == 0);
     }
 
+    public static MonthlyPayments PaymentsIn(DateTime month, DateTime current,
+        IEnumerable<DebtProjection> projections, IEnumerable<PaymentTransaction> transactions)
+    {
+        DateTime next = month.AddMonths(1);
+        bool ScheduledInMonth(DateTime date) => date < next && (month == current || date >= month);
+        var booked = transactions.Where(x => x.PaymentDate >= month && x.PaymentDate < next).ToArray();
+        return new(
+            projections.SelectMany(x => x.Rates).Where(x => ScheduledInMonth(x.Date)).Sum(x => x.Amount),
+            projections.SelectMany(x => x.Specials).Where(x => ScheduledInMonth(x.Date)).Sum(x => x.Amount),
+            booked.Where(x => x.Type == PaymentType.ReguläreRate).Sum(x => x.Amount),
+            booked.Where(x => x.Type == PaymentType.Sondertilgung).Sum(x => x.Amount));
+    }
+
     public static List<ForecastMonth> Build(FinanceData data, DateTime today, int count,
         IReadOnlyList<DebtProjection> projections)
     {
@@ -50,19 +70,13 @@ public static class FinancialForecastService
             DateTime month = current.AddMonths(i);
             DateTime next = month.AddMonths(1);
             var expenses = data.Expenses.Where(x => DueIn(x, month)).ToArray();
-            var booked = data.Payments.Where(x => x.PaymentDate >= month && x.PaymentDate < next);
-            decimal rates = projections.SelectMany(x => x.Rates)
-                .Where(x => x.Date < next && (i == 0 || x.Date >= month)).Sum(x => x.Amount);
-            decimal specials = projections.SelectMany(x => x.Specials)
-                .Where(x => x.Date < next && (i == 0 || x.Date >= month)).Sum(x => x.Amount);
+            var payments = PaymentsIn(month, current, projections, data.Payments);
             // Erfasste Zahlungen sind bereits in der Ausgangsrestschuld enthalten.
-            remaining = Math.Max(0, remaining - rates - specials);
+            remaining = Math.Max(0, remaining - payments.Planned);
             result.Add(new(month, income,
                 expenses.Where(x => x.Interval != PaymentInterval.Einmalig).Sum(x => x.Amount),
                 expenses.Where(x => x.Interval == PaymentInterval.Einmalig).Sum(x => x.Amount),
-                rates, specials,
-                booked.Where(x => x.Type == PaymentType.ReguläreRate).Sum(x => x.Amount),
-                booked.Where(x => x.Type == PaymentType.Sondertilgung).Sum(x => x.Amount),
+                payments.PlannedRates, payments.PlannedRepayments, payments.PaidRates, payments.PaidRepayments,
                 remaining, projections.Where(x => x.EndDate >= month && x.EndDate < next)
                     .Sum(x => x.Obligation.MonthlyInstallment)));
         }

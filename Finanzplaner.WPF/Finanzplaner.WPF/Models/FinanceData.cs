@@ -5,10 +5,11 @@ namespace Finanzplaner_Wpf;
 public enum PaymentInterval { Einmalig, Monatlich, Vierteljährlich, Halbjährlich, Jährlich }
 public enum ObligationStatus { Geplant, Aktiv, Pausiert, Erledigt, Archiviert }
 public enum PaymentType { ReguläreRate, Sondertilgung }
+public enum Payer { Unassigned, Ben, Janett, JointAccount }
 
 public sealed record Expense(Guid Id, string Name, string Category, decimal Amount,
     PaymentInterval Interval, DateTime NextDueDate, bool IsActive, string Notes,
-    Guid? LinkedObligationId = null);
+    Guid? LinkedObligationId = null, Payer Payer = Payer.Unassigned);
 
 public sealed record CreditorDetails(string Contact, string Address, string Phone,
     string Email, string Iban, string Purpose, string ContractNumber);
@@ -17,7 +18,7 @@ public sealed record PaymentObligation(Guid Id, string CreditorName, string Refe
     string Description, decimal OriginalAmount, decimal InitialPaidAmount, decimal MonthlyInstallment,
     DateTime PaymentStartDate, int PaymentDay, DateTime? AgreedEndDate, ObligationStatus Status,
     string Notes, CreditorDetails Creditor, DateTime CreatedAt, DateTime UpdatedAt,
-    DateTime? ResumeFrom = null);
+    DateTime? ResumeFrom = null, Payer Payer = Payer.Unassigned);
 
 public sealed record PaymentTransaction(Guid Id, Guid ObligationId, DateTime PaymentDate,
     decimal Amount, PaymentType Type, string Notes, DateTime CreatedAt);

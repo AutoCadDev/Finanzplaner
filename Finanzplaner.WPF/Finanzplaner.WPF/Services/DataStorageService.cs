@@ -28,11 +28,11 @@ public sealed class DataStorageService
         if (data.Expenses.Select(x => x.Id).Distinct().Count() != data.Expenses.Count ||
             data.Payments.Select(x => x.Id).Distinct().Count() != data.Payments.Count ||
             data.PlannedRepayments.Select(x => x.Id).Distinct().Count() != data.PlannedRepayments.Count ||
-            data.Expenses.Any(x => x.Amount < 0 || !Enum.IsDefined(x.Interval) ||
+            data.Expenses.Any(x => x.Amount < 0 || !Enum.IsDefined(x.Interval) || !Enum.IsDefined(x.Payer) ||
                 x.LinkedObligationId is Guid id && !obligations.ContainsKey(id)) ||
             data.Obligations.Any(x => x.PaymentDay is < 1 or > 31 || x.OriginalAmount <= 0 ||
                 x.MonthlyInstallment <= 0 || x.InitialPaidAmount < 0 || x.Creditor is null ||
-                !Enum.IsDefined(x.Status) || x.AgreedEndDate < x.PaymentStartDate) ||
+                !Enum.IsDefined(x.Status) || !Enum.IsDefined(x.Payer) || x.AgreedEndDate < x.PaymentStartDate) ||
             data.Payments.Any(x => x.Amount <= 0 || !Enum.IsDefined(x.Type) ||
                 !obligations.ContainsKey(x.ObligationId)) ||
             data.PlannedRepayments.Any(x => x.Amount <= 0 || !obligations.ContainsKey(x.ObligationId)) ||

@@ -8,7 +8,7 @@ namespace Finanzplaner_Wpf;
 public partial class MainWindow
 {
     private sealed record ObligationRow(PaymentObligation Item, string Original, string Paid, string Remaining,
-        string Rate, string Start, string End, decimal Count, string Next, double Progress, string Status, Brush Color);
+        string Rate, string Start, string End, decimal Count, string Next, double Progress, string Status, Brush Color, string PayerName);
 
     private static ObligationStatus Status(PaymentObligation item, decimal remaining) =>
         item.Status == ObligationStatus.Archiviert ? item.Status :
@@ -38,7 +38,7 @@ public partial class MainWindow
             return new ObligationRow(item, Money(item.OriginalAmount), Money(paid), Money(remaining),
                 Money(item.MonthlyInstallment), Date(item.PaymentStartDate), Date(x.EndDate),
                 PaymentCalculationService.RemainingInstallments(data, item), Date(next?.Date),
-                (double)PaymentCalculationService.Progress(data, item), overdue ? $"{status} · Überfällig" : status.ToString(), color);
+                (double)PaymentCalculationService.Progress(data, item), overdue ? $"{status} · Überfällig" : status.ToString(), color, PayerName(item.Payer));
         }).ToArray();
 
         Cards(panel,
@@ -49,7 +49,7 @@ public partial class MainWindow
 
         var buttons = Actions(panel);
         var table = Table(panel, rows, ("Gläubiger", "Item.CreditorName"), ("Aktenzeichen", "Item.ReferenceNumber"),
-            ("Beschreibung", "Item.Description"), ("Gesamtbetrag", "Original"), ("Getilgt", "Paid"),
+            ("Beschreibung", "Item.Description"), ("Zahlt", "PayerName"), ("Gesamtbetrag", "Original"), ("Getilgt", "Paid"),
             ("Restschuld", "Remaining"), ("Monatliche Rate", "Rate"), ("Zahlungsbeginn", "Start"),
             ("Prognoseende", "End"), ("Restraten", "Count"), ("Nächste Rate", "Next"), ("Status", "Status"));
         var progress = new FrameworkElementFactory(typeof(ProgressBar));
@@ -168,6 +168,7 @@ public partial class MainWindow
             form.Text(day, item.PaymentDay.ToString());
             form.Date(end, item.AgreedEndDate);
             form.Choice(status, Enum.GetValues<ObligationStatus>(), item.Status);
+            AddPayerChoice(form, item.Payer);
             form.Text(contact, item.Creditor.Contact);
             form.Text(address, item.Creditor.Address);
             form.Text(phone, item.Creditor.Phone);
@@ -199,7 +200,7 @@ public partial class MainWindow
                 CreditorName = name, ReferenceNumber = form.Value(reference), Description = form.Value(description),
                 OriginalAmount = principal, InitialPaidAmount = paid, MonthlyInstallment = form.Amount(rate, positive: true),
                 PaymentStartDate = beginning, PaymentDay = dueDay, AgreedEndDate = ending, Status = selected,
-                Notes = form.Value(notes), UpdatedAt = DateTime.Now,
+                Notes = form.Value(notes), UpdatedAt = DateTime.Now, Payer = ReadPayer(form),
                 ResumeFrom = selected == ObligationStatus.Aktiv && item.Status == ObligationStatus.Pausiert
                     ? (beginning > now.Date ? beginning : now.Date) : item.ResumeFrom,
                 Creditor = new(form.Value(contact), form.Value(address), form.Value(phone), form.Value(email),

@@ -40,6 +40,8 @@
                                  Tag="&#xE756;" Click="AusgabenButton_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Zahlungsverpflichtungen"
                                  Tag="&#xE8A5;" Click="Obligations_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Wer zahlt was?"
+                                 Tag="&#xE716;" Click="PayerPlanning_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzprognose"
                                  Tag="&#xE9D9;" Click="Forecast_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Sparübersicht"

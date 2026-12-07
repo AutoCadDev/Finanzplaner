@@ -5,7 +5,7 @@ namespace Finanzplaner_Wpf;
 
 public partial class MainWindow
 {
-    private sealed record ExpenseRow(Expense Item, string Amount, string Monthly, string Date, string State);
+    private sealed record ExpenseRow(Expense Item, string Amount, string Monthly, string Date, string State, string PayerName);
 
     private void Edit(string title, Action<FinanceForm> fields, Func<FinanceForm, bool> save)
     {
@@ -61,10 +61,11 @@ public partial class MainWindow
         var rows = data.Expenses.Select(x => new ExpenseRow(x, Money(x.Amount),
             Money(FinancialForecastService.MonthlyAverage(x)), Date(x.NextDueDate),
             x.LinkedObligationId is Guid id ? "Verknüpft · " + data.Obligations.First(o => o.Id == id).CreditorName :
-                x.IsActive ? "Aktiv" : "Deaktiviert")).ToArray();
+                x.IsActive ? "Aktiv" : "Deaktiviert",
+            PayerName(x.LinkedObligationId is Guid linked ? data.Obligations.First(o => o.Id == linked).Payer : x.Payer))).ToArray();
         var table = Table(panel, rows, ("Bezeichnung", "Item.Name"), ("Kategorie", "Item.Category"),
             ("Betrag", "Amount"), ("Intervall", "Item.Interval"), ("Fälligkeit ab", "Date"),
-            ("Ø monatlich", "Monthly"), ("Status", "State"));
+            ("Ø monatlich", "Monthly"), ("Zahlt", "PayerName"), ("Status", "State"));
 
         void WithSelection(Action<Expense> action)
         {
@@ -108,6 +109,8 @@ public partial class MainWindow
             form.Choice(interval, Enum.GetValues<PaymentInterval>(), item.Interval);
             form.Date(date, item.NextDueDate);
             form.Check(active, item.IsActive);
+            if (item.LinkedObligationId is null)
+                AddPayerChoice(form, item.Payer);
             form.Text(notes, item.Notes);
         }, form =>
         {
@@ -115,7 +118,8 @@ public partial class MainWindow
             {
                 Name = form.Required(name), Category = form.Required(category), Amount = form.Amount(amount),
                 Interval = form.Selected<PaymentInterval>(interval), NextDueDate = form.RequiredDate(date),
-                IsActive = form.Checked(active), Notes = form.Value(notes)
+                IsActive = form.Checked(active), Notes = form.Value(notes),
+                Payer = item.LinkedObligationId is null ? ReadPayer(form) : item.Payer
             };
             return Change(d =>
             {
