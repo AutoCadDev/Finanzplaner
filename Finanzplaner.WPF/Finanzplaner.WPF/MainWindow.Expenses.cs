@@ -1,0 +1,139 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace Finanzplaner_Wpf;
+
+public partial class MainWindow
+{
+    private sealed record ExpenseRow(Expense Item, string Amount, string Monthly, string Date, string State);
+
+    private void Edit(string title, Action<FinanceForm> fields, Func<FinanceForm, bool> save)
+    {
+        var window = new Window
+        {
+            Owner = this, Title = title, Width = 510, MaxHeight = Math.Min(ActualHeight, 820),
+            SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Background, Language = Language, ShowInTaskbar = false
+        };
+        var body = new StackPanel { Margin = new Thickness(22) };
+        window.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var form = new FinanceForm(body);
+        fields(form);
+        var feedback = new TextBlock { Foreground = Red, TextWrapping = TextWrapping.Wrap };
+        body.Children.Add(feedback);
+        var actions = Actions(body);
+        AddButton(actions, "Speichern", () =>
+        {
+            try
+            {
+                if (save(form))
+                    window.DialogResult = true;
+            }
+            catch (FormatException ex) { feedback.Text = ex.Message; }
+        }, Green).IsDefault = true;
+        AddButton(actions, "Abbrechen", () => window.Close()).IsCancel = true;
+        window.ShowDialog();
+    }
+
+    private void ShowExpenses()
+    {
+        var panel = OpenPage("Ausgaben",
+            "Verknüpfte Raten laufen über Zahlungsverpflichtungen. Eigene Kategorien kannst du beim Bearbeiten eingeben.");
+        Cards(panel,
+            ("Ø monatliche Ausgaben", Money(data.Expenses.Sum(FinancialForecastService.MonthlyAverage)), Red),
+            ("Fällig in diesem Monat", Money(data.Expenses.Where(x => FinancialForecastService.DueIn(x, DateTime.Today))
+                .Sum(x => x.Amount)), Red));
+
+        var buttons = Actions(panel);
+        var rows = data.Expenses.Select(x => new ExpenseRow(x, Money(x.Amount),
+            Money(FinancialForecastService.MonthlyAverage(x)), Date(x.NextDueDate),
+            x.LinkedObligationId is Guid id ? "Verknüpft · " + data.Obligations.First(o => o.Id == id).CreditorName :
+                x.IsActive ? "Aktiv" : "Deaktiviert")).ToArray();
+        var table = Table(panel, rows, ("Bezeichnung", "Item.Name"), ("Kategorie", "Item.Category"),
+            ("Betrag", "Amount"), ("Intervall", "Item.Interval"), ("Fälligkeit ab", "Date"),
+            ("Ø monatlich", "Monthly"), ("Status", "State"));
+
+        void WithSelection(Action<Expense> action)
+        {
+            if (table.SelectedItem is ExpenseRow row)
+                action(row.Item);
+            else
+                Error("Bitte wähle eine Ausgabe aus.");
+        }
+
+        AddButton(buttons, "+ Ausgabe hinzufügen", () => EditExpense(null), Green);
+        AddButton(buttons, "Bearbeiten", () => WithSelection(EditExpense));
+        AddButton(buttons, "Aktivieren / deaktivieren", () => WithSelection(item =>
+        {
+            if (Change(d => d.Expenses[d.Expenses.IndexOf(item)] = item with { IsActive = !item.IsActive }))
+                ShowExpenses();
+        }));
+        AddButton(buttons, "Verpflichtung zuordnen", () => WithSelection(LinkExpense));
+        AddButton(buttons, "Löschen", () => WithSelection(item =>
+        {
+            if (Confirm($"Ausgabe „{item.Name}“ löschen?") && Change(d => d.Expenses.Remove(item)))
+                ShowExpenses();
+        }), Red);
+        table.MouseDoubleClick += (_, _) =>
+        {
+            if (table.SelectedItem is ExpenseRow row)
+                EditExpense(row.Item);
+        };
+    }
+
+    private void EditExpense(Expense? original)
+    {
+        const string name = "Bezeichnung", category = "Kategorie", amount = "Betrag",
+            interval = "Zahlungsintervall", date = "Nächste Fälligkeit / Beginn", active = "Aktiv", notes = "Notizen";
+        var item = original ?? new Expense(Guid.NewGuid(), "", "Sonstiges", 0,
+            PaymentInterval.Monatlich, DateTime.Today, true, "");
+        Edit(original is null ? "Ausgabe hinzufügen" : "Ausgabe bearbeiten", form =>
+        {
+            form.Text(name, item.Name);
+            form.Choice(category, data.Categories, item.Category, editable: true);
+            form.Text(amount, item.Amount.ToString("N2"));
+            form.Choice(interval, Enum.GetValues<PaymentInterval>(), item.Interval);
+            form.Date(date, item.NextDueDate);
+            form.Check(active, item.IsActive);
+            form.Text(notes, item.Notes);
+        }, form =>
+        {
+            var changed = item with
+            {
+                Name = form.Required(name), Category = form.Required(category), Amount = form.Amount(amount),
+                Interval = form.Selected<PaymentInterval>(interval), NextDueDate = form.RequiredDate(date),
+                IsActive = form.Checked(active), Notes = form.Value(notes)
+            };
+            return Change(d =>
+            {
+                if (!d.Categories.Contains(changed.Category, StringComparer.CurrentCultureIgnoreCase))
+                    d.Categories.Add(changed.Category);
+                else
+                    changed = changed with { Category = d.Categories.First(x =>
+                        StringComparer.CurrentCultureIgnoreCase.Equals(x, changed.Category)) };
+
+                if (original is null)
+                    d.Expenses.Add(changed);
+                else
+                    d.Expenses[d.Expenses.IndexOf(original)] = changed;
+            });
+        });
+        ShowExpenses();
+    }
+
+    private sealed record LinkChoice(Guid? Id, string Title);
+
+    private void LinkExpense(Expense expense)
+    {
+        const string field = "Zahlungsverpflichtung";
+        var options = new[] { new LinkChoice(null, "Keine Zuordnung") }.Concat(data.Obligations.Select(x =>
+            new LinkChoice(x.Id, $"{x.CreditorName} · {x.ReferenceNumber} · {Money(x.MonthlyInstallment)}"))).ToArray();
+        Edit("Ausgabe zuordnen", form => form.Choice(field, options,
+            options.First(x => x.Id == expense.LinkedObligationId), displayMember: nameof(LinkChoice.Title)), form =>
+        {
+            var selected = form.Selected<LinkChoice>(field);
+            return Change(d => d.Expenses[d.Expenses.IndexOf(expense)] = expense with { LinkedObligationId = selected.Id });
+        });
+        ShowExpenses();
+    }
+}

@@ -1,1033 +1,275 @@
-﻿using System.Text;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using Microsoft.Win32;
 
-using LiveChartsCore;
-using LiveChartsCore.SkiaSharpView;
-using LiveChartsCore.SkiaSharpView.Painting;
-using LiveChartsCore.SkiaSharpView.WPF;
-using SkiaSharp;
+namespace Finanzplaner_Wpf;
 
-namespace Finanzplaner_Wpf
+public partial class MainWindow : Window
 {
-    public partial class MainWindow : Window
+    internal static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    internal static readonly Brush Navy = new SolidColorBrush(Color.FromRgb(22, 50, 79));
+    internal static readonly Brush Green = new SolidColorBrush(Color.FromRgb(46, 125, 50));
+    internal static readonly Brush Red = new SolidColorBrush(Color.FromRgb(198, 40, 40));
+    internal static readonly Brush Orange = new SolidColorBrush(Color.FromRgb(168, 85, 0));
+    private readonly DataStorageService storage = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Finanzplaner", "finanzen.json"));
+    private FinanceData data = new();
+    private FileStream? storageLock;
+    private bool recoveryRequired;
+    private static readonly string[] IncomeNames =
     {
-        #region EinnahmeButton
+        "Gehalt Ben", "Gehalt Janett", "Kindergeld", "Unterhalt Lilly",
+        "Kinderzuschlag", "Wohngeld", "Sonstige Einnahmen"
+    };
 
-        private TextBox gehaltBenEingabe = new TextBox();
-        private TextBox gehaltJanettEingabe = new TextBox();
-        private TextBox KindergeldEingabe = new TextBox();
-        private TextBox WohngeldEingabe = new TextBox();
-        private TextBox KinderzuschlagEingabe = new TextBox();
-        private TextBox Unterhalt_LillyEingabe = new TextBox();
-        private TextBox sonstige_EinnahmenEingabe = new TextBox();
-
-
-        private double gesamtEinnahmen;
-
-        private double gehaltBen;
-        private double gehaltJanett;
-        private double Kindergeld;
-        private double Wohngeld;
-        private double Kinderzuschlag;
-        private double Unterhalt_Lilly;
-        private double sonstige_Einnahmen;
-
-        public MainWindow()
+    public MainWindow()
+    {
+        CultureInfo.CurrentCulture = German;
+        CultureInfo.CurrentUICulture = German;
+        InitializeComponent();
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage("de-DE");
+        try
         {
-            InitializeComponent();
+            Directory.CreateDirectory(Path.GetDirectoryName(storage.Path)!);
+            storageLock = new FileStream(storage.Path + ".lock", FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None);
+            data = storage.Load();
+        }
+        catch (Exception ex) when (StorageError(ex))
+        {
+            recoveryRequired = true;
+            Loaded += (_, _) => Error(storageLock is null
+                ? "Der Datenspeicher ist gesperrt oder nicht zugänglich. Prüfe, ob der Finanzplaner bereits geöffnet ist."
+                : "Die Finanzdaten konnten nicht gelesen werden. Unter Einstellungen kannst du eine Sicherung wiederherstellen.");
         }
 
-
-
-        private void EinnahmenButton_Click(object sender, RoutedEventArgs e)
-
-
-        {
-            InhaltsBereich.Children.Clear();
-
-            StackPanel einnahmenSeite = new StackPanel();
-
-            TextBlock ueberschrift = new TextBlock
-            {
-                Text = "Einnahmen",
-                FontSize = 32,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(38, 50, 56))
-            };
-
-            TextBlock beschreibung = new TextBlock
-            {
-                Text = "Trage hier deine monatlichen Einnahmen ein.",
-                FontSize = 16,
-                Margin = new Thickness(0, 5, 0, 30),
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(96, 125, 139))
-            };
-
-            TextBlock gehaltBenText = new TextBlock
-            {
-                Text = "Gehalt Ben",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            gehaltBenEingabe = new TextBox
-            {
-                Text = gehaltBen.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            TextBlock gehaltJanettText = new TextBlock
-            {
-                Text = "Gehalt Janett",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            gehaltJanettEingabe = new TextBox
-            {
-                Text = gehaltJanett.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            TextBlock KindergeldText = new TextBlock
-            {
-
-                Text = "Kindergeld",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            KindergeldEingabe = new TextBox
-            {
-                Text = Kindergeld.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            TextBlock Unterhalt_LillyText = new TextBlock
-            {
-                Text = "Unterhalt Lilly",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            Unterhalt_LillyEingabe = new TextBox
-            {
-                Text = Unterhalt_Lilly.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            TextBlock KindergeldzuschlagText = new TextBlock
-            {
-                Text = "Kinderdzuschlag",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            KinderzuschlagEingabe = new TextBox
-            {
-                Text = Kinderzuschlag.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            TextBlock WohngeldText = new TextBlock
-            {
-                Text = "Wohngeld",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            WohngeldEingabe = new TextBox
-            {
-                Text = Wohngeld.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            TextBlock sonstige_EinnahmenText = new TextBlock
-            {
-                Text = "Sonstige Einnahmen",
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            sonstige_EinnahmenEingabe = new TextBox
-            {
-                Text = sonstige_Einnahmen.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            Button einnahmenSpeichernButton = new Button
-            {
-                Content = "Einnahmen speichern",
-                Width = 220,
-                Height = 45,
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 10, 0, 30),
-                Background = new SolidColorBrush(Color.FromRgb(46, 125, 50)),
-                Foreground = Brushes.White
-            };
-
-            //
-            einnahmenSpeichernButton.Click += EinnahmenSpeichernButton_Click;
-
-            // Überschrift und Beschreibung hinzufügen
-            einnahmenSeite.Children.Add(ueberschrift);
-            einnahmenSeite.Children.Add(beschreibung);
-
-            // Alle Beschriftungen und Eingabefelder hinzufügen
-            einnahmenSeite.Children.Add(gehaltBenText);
-            einnahmenSeite.Children.Add(gehaltBenEingabe);
-
-            einnahmenSeite.Children.Add(gehaltJanettText);
-            einnahmenSeite.Children.Add(gehaltJanettEingabe);
-
-            einnahmenSeite.Children.Add(KindergeldText);
-            einnahmenSeite.Children.Add(KindergeldEingabe);
-
-            einnahmenSeite.Children.Add(Unterhalt_LillyText);
-            einnahmenSeite.Children.Add(Unterhalt_LillyEingabe);
-
-            einnahmenSeite.Children.Add(KindergeldzuschlagText);
-            einnahmenSeite.Children.Add(KinderzuschlagEingabe);
-
-            einnahmenSeite.Children.Add(WohngeldText);
-            einnahmenSeite.Children.Add(WohngeldEingabe);
-
-            einnahmenSeite.Children.Add(sonstige_EinnahmenText);
-            einnahmenSeite.Children.Add(sonstige_EinnahmenEingabe);
-
-            // Speichern-Button hinzufügen
-            einnahmenSeite.Children.Add(einnahmenSpeichernButton);
-
-            // Einnahmenseite scrollbar machen
-            ScrollViewer scrollViewer = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = einnahmenSeite
-            };
-
-            InhaltsBereich.Children.Add(scrollViewer);
-
-        } // Ende von EinnahmenButton_Click
-
-    
-        private void EinnahmenSpeichernButton_Click(object sender, RoutedEventArgs e)
-        {
-            gehaltBen = WertEinlesen(gehaltBenEingabe);
-            gehaltJanett = WertEinlesen(gehaltJanettEingabe);
-            Kindergeld = WertEinlesen(KindergeldEingabe);
-            Unterhalt_Lilly = WertEinlesen(Unterhalt_LillyEingabe);
-            Kinderzuschlag = WertEinlesen(KinderzuschlagEingabe);
-            Wohngeld = WertEinlesen(WohngeldEingabe);
-            sonstige_Einnahmen = WertEinlesen(sonstige_EinnahmenEingabe);
-
-            gesamtEinnahmen =
-                gehaltBen +
-                gehaltJanett +
-                Kindergeld +
-                Unterhalt_Lilly +
-                Kinderzuschlag +
-                Wohngeld +
-                sonstige_Einnahmen;
-
-            MessageBox.Show(
-                $"Gesamteinnahmen: {gesamtEinnahmen:N2} €",
-                "Einnahmen gespeichert");
-        }
-
-        private double WertEinlesen(TextBox eingabefeld)
-        {
-            if (double.TryParse(eingabefeld.Text, out double wert))
-            {
-                return wert;
-            }
-
-            return 0;
-        }
-
-        #endregion
-
-        #region AusgabenButton
-
-        // Eingabefelder
-        private TextBox Miete = new TextBox();
-        private TextBox Strom = new TextBox();
-        private TextBox Internet = new TextBox();
-        private TextBox Handys = new TextBox();
-        private TextBox Lebensmittel = new TextBox();
-        private TextBox Drogerie = new TextBox();
-        private TextBox Tanken = new TextBox();
-        private TextBox Versicherungen = new TextBox();
-        private TextBox Kredit1 = new TextBox();
-        private TextBox DispoBank = new TextBox();
-        private TextBox Amazon = new TextBox();
-        private TextBox Netflix = new TextBox();
-        private TextBox Disney = new TextBox();
-        private TextBox GEZ = new TextBox();
-        private TextBox Spotify = new TextBox();
-        private TextBox Autoleasing = new TextBox();
-        private TextBox Kindergarten = new TextBox();
-        private TextBox Klarna = new TextBox();
-
-        // Gespeicherte Ausgaben
-        private double mieteWert;
-        private double stromWert;
-        private double internetWert;
-        private double handysWert;
-        private double lebensmittelWert;
-        private double drogerieWert;
-        private double versicherungenWert;
-        private double tankenWert;
-        private double kredit1Wert;
-        private double dispoBankWert;
-        private double amazonWert;
-        private double netflixWert;
-        private double disneyWert;
-        private double autoleasingWert;
-        private double kindergartenWert;
-        private double gezWert;
-        private double spotifyWert;
-        private double klarnaWert;
-        private double gesamtAusgaben;
-
-
-        // Ausgabenseite öffnen
-        private void AusgabenButton_Click(object sender, RoutedEventArgs e)
-        {
-            InhaltsBereich.Children.Clear();
-
-            StackPanel ausgabenSeite = new StackPanel();
-
-            TextBlock ueberschrift = new TextBlock
-            {
-                Text = "Ausgaben",
-                FontSize = 32,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(38, 50, 56))
-            };
-
-            TextBlock beschreibung = new TextBlock
-            {
-                Text = "Trage hier deine monatlichen Ausgaben ein.",
-                FontSize = 16,
-                Margin = new Thickness(0, 5, 0, 30),
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(96, 125, 139))
-            };
-
-            ausgabenSeite.Children.Add(ueberschrift);
-            ausgabenSeite.Children.Add(beschreibung);
-
-            // Miete
-            ausgabenSeite.Children.Add(NeueBeschriftung("Miete"));
-            Miete = NeuesEingabefeld(mieteWert);
-            ausgabenSeite.Children.Add(Miete);
-
-            // Strom
-            ausgabenSeite.Children.Add(NeueBeschriftung("Strom"));
-            Strom = NeuesEingabefeld(stromWert);
-            ausgabenSeite.Children.Add(Strom);
-
-            // Internet
-            ausgabenSeite.Children.Add(NeueBeschriftung("Internet"));
-            Internet = NeuesEingabefeld(internetWert);
-            ausgabenSeite.Children.Add(Internet);
-
-            // Handys
-            ausgabenSeite.Children.Add(NeueBeschriftung("Handys"));
-            Handys = NeuesEingabefeld(handysWert);
-            ausgabenSeite.Children.Add(Handys);
-
-            // Lebensmittel
-            ausgabenSeite.Children.Add(NeueBeschriftung("Lebensmittel"));
-            Lebensmittel = NeuesEingabefeld(lebensmittelWert);
-            ausgabenSeite.Children.Add(Lebensmittel);
-
-            // Drogerie
-            ausgabenSeite.Children.Add(NeueBeschriftung("Drogerie"));
-            Drogerie = NeuesEingabefeld(drogerieWert);
-            ausgabenSeite.Children.Add(Drogerie);
-
-            // Tanken
-            ausgabenSeite.Children.Add(NeueBeschriftung("Tanken"));
-            Tanken = NeuesEingabefeld(tankenWert);
-            ausgabenSeite.Children.Add(Tanken);
-
-            // Versicherungen
-            ausgabenSeite.Children.Add(NeueBeschriftung("Versicherungen"));
-            Versicherungen = NeuesEingabefeld(versicherungenWert);
-            ausgabenSeite.Children.Add(Versicherungen);
-
-            // Kredit 1
-            ausgabenSeite.Children.Add(NeueBeschriftung("Kredit 1"));
-            Kredit1 = NeuesEingabefeld(kredit1Wert);
-            ausgabenSeite.Children.Add(Kredit1);
-
-            // Dispo Bank
-            ausgabenSeite.Children.Add(NeueBeschriftung("Dispo Bank"));
-            DispoBank = NeuesEingabefeld(dispoBankWert);
-            ausgabenSeite.Children.Add(DispoBank);
-
-            // Amazon
-            ausgabenSeite.Children.Add(NeueBeschriftung("Amazon"));
-            Amazon = NeuesEingabefeld(amazonWert);
-            ausgabenSeite.Children.Add(Amazon);
-
-            // Netflix
-            ausgabenSeite.Children.Add(NeueBeschriftung("Netflix"));
-            Netflix = NeuesEingabefeld(netflixWert);
-            ausgabenSeite.Children.Add(Netflix);
-
-            // Disney+
-            ausgabenSeite.Children.Add(NeueBeschriftung("Disney+"));
-            Disney = NeuesEingabefeld(disneyWert);
-            ausgabenSeite.Children.Add(Disney);
-
-            // GEZ
-            ausgabenSeite.Children.Add(NeueBeschriftung("GEZ"));
-            GEZ = NeuesEingabefeld(gezWert);
-            ausgabenSeite.Children.Add(GEZ);
-
-
-            // Spotify
-            ausgabenSeite.Children.Add(NeueBeschriftung("Spotify"));
-            Spotify = NeuesEingabefeld(spotifyWert);
-            ausgabenSeite.Children.Add(Spotify);
-
-            // Autoleasing
-            ausgabenSeite.Children.Add(NeueBeschriftung("Autoleasing"));
-            Autoleasing = NeuesEingabefeld(autoleasingWert);
-            ausgabenSeite.Children.Add(Autoleasing);
-
-            // Kindergarten
-            ausgabenSeite.Children.Add(NeueBeschriftung("Kindergarten"));
-            Kindergarten = NeuesEingabefeld(kindergartenWert);
-            ausgabenSeite.Children.Add(Kindergarten);
-
-            // Klarna
-            ausgabenSeite.Children.Add(NeueBeschriftung("Klarna"));
-            Klarna = NeuesEingabefeld(klarnaWert);
-            ausgabenSeite.Children.Add(Klarna);
-
-            // Speichern-Button
-            Button ausgabenSpeichernButton = new Button
-            {
-                Content = "Ausgaben speichern",
-                Width = 220,
-                Height = 45,
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 10, 0, 30),
-                Background = new SolidColorBrush(
-                    Color.FromRgb(198, 40, 40)),
-                Foreground = Brushes.White
-            };
-
-            ausgabenSpeichernButton.Click += AusgabenSpeichernButton_Click;
-            ausgabenSeite.Children.Add(ausgabenSpeichernButton);
-
-            // Seite scrollbar machen
-            ScrollViewer scrollViewer = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = ausgabenSeite
-            };
-
-            InhaltsBereich.Children.Add(scrollViewer);
-        }
-
-
-        // Ausgaben speichern und Gesamtsumme berechnen
-        private void AusgabenSpeichernButton_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
-            mieteWert = WertEinlesen(Miete);
-            stromWert = WertEinlesen(Strom);
-            internetWert = WertEinlesen(Internet);
-            handysWert = WertEinlesen(Handys);
-            lebensmittelWert = WertEinlesen(Lebensmittel);
-            drogerieWert = WertEinlesen(Drogerie);
-            versicherungenWert = WertEinlesen(Versicherungen);
-            tankenWert = WertEinlesen(Tanken);
-            kredit1Wert = WertEinlesen(Kredit1);
-            dispoBankWert = WertEinlesen(DispoBank);
-            amazonWert = WertEinlesen(Amazon);
-            netflixWert = WertEinlesen(Netflix);
-            disneyWert = WertEinlesen(Disney);
-            gezWert = WertEinlesen(GEZ);
-            spotifyWert = WertEinlesen(Spotify);
-            autoleasingWert = WertEinlesen(Autoleasing);
-            kindergartenWert = WertEinlesen(Kindergarten);
-            klarnaWert = WertEinlesen(Klarna);
-
-            gesamtAusgaben =
-                mieteWert +
-                stromWert +
-                internetWert +
-                handysWert +
-                lebensmittelWert +
-                drogerieWert +
-                versicherungenWert +
-                tankenWert +
-                kredit1Wert +
-                dispoBankWert +
-                amazonWert +
-                netflixWert +
-                disneyWert +
-                gezWert +
-                spotifyWert +
-                autoleasingWert +
-                kindergartenWert +
-                klarnaWert;
-
-            MessageBox.Show(
-                $"Gesamtausgaben: {gesamtAusgaben:N2} €",
-                "Ausgaben gespeichert");
-        }
-
-
-        // Erstellt eine Beschriftung
-        private TextBlock NeueBeschriftung(string text)
-        {
-            return new TextBlock
-            {
-                Text = text,
-                FontSize = 16,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-        }
-
-
-        // Erstellt ein Eingabefeld
-        private TextBox NeuesEingabefeld(double gespeicherterWert)
-        {
-            return new TextBox
-            {
-                Text = gespeicherterWert.ToString("0.00"),
-                Height = 40,
-                Width = 300,
-                FontSize = 16,
-                Padding = new Thickness(10, 6, 10, 6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-        }
-
-        #endregion
-
-        #region DasboardButton
-
-        private void DashboardButton_Click(object sender, RoutedEventArgs e)
-        {
-            InhaltsBereich.Children.Clear();
-
-            StackPanel dashboardSeite = new StackPanel();
-
-            // Überschrift
-            TextBlock ueberschrift = new TextBlock
-            {
-                Text = "Dashboard",
-                FontSize = 32,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(38, 50, 56))
-            };
-
-            // Beschreibung
-            TextBlock beschreibung = new TextBlock
-            {
-                Text = "Übersicht deiner aktuellen Finanzplanung",
-                FontSize = 16,
-                Margin = new Thickness(0, 5, 0, 20),
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(96, 125, 139))
-            };
-
-            // Button zum Zurücksetzen
-            Button allesZuruecksetzenButton = new Button
-            {
-                Content = "Alle Werte zurücksetzen",
-                Width = 220,
-                Height = 45,
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 25),
-                Background = new SolidColorBrush(
-                    Color.FromRgb(198, 40, 40)),
-                Foreground = Brushes.White
-            };
-
-            allesZuruecksetzenButton.Click +=
-                AllesZuruecksetzenButton_Click;
-
-            // Gesamteinnahmen
-            TextBlock einnahmenTitel = new TextBlock
-            {
-                Text = "Gesamteinnahmen",
-                FontSize = 18,
-                FontWeight = FontWeights.Bold
-            };
-
-            TextBlock einnahmenWert = new TextBlock
-            {
-                Text = $"{gesamtEinnahmen:N2} €",
-                FontSize = 30,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(46, 125, 50)),
-                Margin = new Thickness(0, 5, 0, 25)
-            };
-
-            // Gesamtausgaben
-            TextBlock ausgabenTitel = new TextBlock
-            {
-                Text = "Gesamtausgaben",
-                FontSize = 18,
-                FontWeight = FontWeights.Bold
-            };
-
-            TextBlock ausgabenWert = new TextBlock
-            {
-                Text = $"{gesamtAusgaben:N2} €",
-                FontSize = 30,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(
-                    Color.FromRgb(198, 40, 40)),
-                Margin = new Thickness(0, 5, 0, 25)
-            };
-
-            // Überschuss oder Fehlbetrag berechnen
-            double ueberschuss =
-                gesamtEinnahmen - gesamtAusgaben;
-
-            TextBlock ergebnisTitel = new TextBlock
-            {
-                Text = "Verfügbarer Betrag am Monatsende",
-                FontSize = 18,
-                FontWeight = FontWeights.Bold
-            };
-
-            TextBlock ergebnisWert = new TextBlock
-            {
-                Text = $"{ueberschuss:N2} €",
-                FontSize = 34,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 5, 0, 15)
-            };
-
-            TextBlock bewertung = new TextBlock
-            {
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 20)
-            };
-
-            // Ergebnis farblich bewerten
-            if (ueberschuss > 0)
-            {
-                ergebnisWert.Foreground =
-                    new SolidColorBrush(
-                        Color.FromRgb(46, 125, 50));
-
-                bewertung.Text =
-                    "Dein Haushalt erzielt aktuell einen monatlichen Überschuss.";
-
-                bewertung.Foreground =
-                    new SolidColorBrush(
-                        Color.FromRgb(46, 125, 50));
-            }
-            else if (ueberschuss == 0)
-            {
-                ergebnisWert.Foreground =
-                    new SolidColorBrush(
-                        Color.FromRgb(245, 124, 0));
-
-                bewertung.Text =
-                    "Einnahmen und Ausgaben sind genau ausgeglichen.";
-
-                bewertung.Foreground =
-                    new SolidColorBrush(
-                        Color.FromRgb(245, 124, 0));
-            }
-            else
-            {
-                ergebnisWert.Foreground =
-                    new SolidColorBrush(
-                        Color.FromRgb(198, 40, 40));
-
-                bewertung.Text =
-                    "Achtung: Deine Ausgaben sind höher als deine Einnahmen.";
-
-                bewertung.Foreground =
-                    new SolidColorBrush(
-                        Color.FromRgb(198, 40, 40));
-            }
-
-            // Überschrift Balkendiagramm
-            TextBlock diagrammTitel = new TextBlock
-            {
-                Text = "Einnahmen gegen Ausgaben",
-                FontSize = 20,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 20, 0, 10)
-            };
-
-            // Balkendiagramm
-            CartesianChart einnahmenAusgabenDiagramm =
-                new CartesianChart
-                {
-                    Height = 350,
-
-                    HorizontalAlignment =
-                        HorizontalAlignment.Stretch,
-
-                    Series = new ISeries[]
-                    {
-                new ColumnSeries<double?>
-                {
-                    Name = "Einnahmen",
-
-                    Values = new double?[]
-                    {
-                        gesamtEinnahmen,
-                        null
-                    },
-
-                    Fill = new SolidColorPaint(
-                        new SKColor(46, 125, 50))
-                },
-
-                new ColumnSeries<double?>
-                {
-                    Name = "Ausgaben",
-
-                    Values = new double?[]
-                    {
-                        null,
-                        gesamtAusgaben
-                    },
-
-                    Fill = new SolidColorPaint(
-                        new SKColor(198, 40, 40))
-                }
-                    },
-
-                    XAxes = new Axis[]
-                    {
-                new Axis
-                {
-                    Labels = new string[]
-                    {
-                        "Einnahmen",
-                        "Ausgaben"
-                    },
-
-                    ForceStepToMin = true,
-                    MinStep = 1
-                }
-                    },
-
-                    YAxes = new Axis[]
-                    {
-                new Axis
-                {
-                    Labeler = wert => $"{wert:N0} €",
-                    MinLimit = 0
-                }
-                    }
-                };
-
-            // Überschrift Kreisdiagramm
-            TextBlock kreisdiagrammTitel = new TextBlock
-            {
-                Text = "Verteilung der Ausgaben",
-                FontSize = 20,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 30, 0, 10)
-            };
-
-            // Kreisdiagramm
-            PieChart ausgabenKreisdiagramm = new PieChart
-            {
-                Height = 400,
-
-                HorizontalAlignment =
-                    HorizontalAlignment.Stretch,
-
-                Series = new ISeries[]
-                {
-            new PieSeries<double>
-            {
-                Name = "Miete",
-                Values = new double[] { mieteWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Strom",
-                Values = new double[] { stromWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Internet",
-                Values = new double[] { internetWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Handys",
-                Values = new double[] { handysWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Lebensmittel",
-                Values = new double[] { lebensmittelWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Drogerie",
-                Values = new double[] { drogerieWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Versicherungen",
-                Values = new double[] { versicherungenWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Tanken",
-                Values = new double[] { tankenWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Kredit 1",
-                Values = new double[] { kredit1Wert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Dispo Bank",
-                Values = new double[] { dispoBankWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Amazon",
-                Values = new double[] { amazonWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Netflix",
-                Values = new double[] { netflixWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Disney+",
-                Values = new double[] { disneyWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "GEZ",
-                Values = new double[] { disneyWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Spotify",
-                Values = new double[] { disneyWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Autoleasing",
-                Values = new double[] { autoleasingWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Kindergarten",
-                Values = new double[] { kindergartenWert }
-            },
-
-            new PieSeries<double>
-            {
-                Name = "Klarna",
-                Values = new double[] { klarnaWert }
-            }
-                },
-
-                LegendPosition =
-                    LiveChartsCore.Measure.LegendPosition.Right
-            };
-
-            // Alle Inhalte zum Dashboard hinzufügen
-            dashboardSeite.Children.Add(ueberschrift);
-            dashboardSeite.Children.Add(beschreibung);
-
-            dashboardSeite.Children.Add(einnahmenTitel);
-            dashboardSeite.Children.Add(einnahmenWert);
-
-            dashboardSeite.Children.Add(ausgabenTitel);
-            dashboardSeite.Children.Add(ausgabenWert);
-
-            dashboardSeite.Children.Add(ergebnisTitel);
-            dashboardSeite.Children.Add(ergebnisWert);
-            dashboardSeite.Children.Add(bewertung);
-
-            // Zurücksetzen-Button nach den Finanzwerten
-            dashboardSeite.Children.Add(allesZuruecksetzenButton);
-
-            // Balkendiagramm
-            dashboardSeite.Children.Add(diagrammTitel);
-            dashboardSeite.Children.Add(einnahmenAusgabenDiagramm);
-
-            // Kreisdiagramm
-            dashboardSeite.Children.Add(kreisdiagrammTitel);
-            dashboardSeite.Children.Add(ausgabenKreisdiagramm);
-
-            // Dashboard scrollbar machen
-            ScrollViewer dashboardScrollViewer =
-                new ScrollViewer
-                {
-                    VerticalScrollBarVisibility =
-                        ScrollBarVisibility.Auto,
-
-                    HorizontalScrollBarVisibility =
-                        ScrollBarVisibility.Disabled,
-
-                    Content = dashboardSeite
-                };
-
-            // Dashboard anzeigen
-            InhaltsBereich.Children.Add(
-                dashboardScrollViewer);
-        }
-
-
-        // Wird ausgeführt, wenn der Zurücksetzen-Button angeklickt wird
-        private void AllesZuruecksetzenButton_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
-            MessageBoxResult ergebnis = MessageBox.Show(
-                "Möchtest du wirklich alle Einnahmen und Ausgaben zurücksetzen?",
-                "Alle Werte zurücksetzen",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-
-            // Bei Nein wird nichts verändert
-            if (ergebnis != MessageBoxResult.Yes)
-            {
-                return;
-            }
-
-
-            // Alle Einnahmen zurückstezen
-
-            gehaltBen = 0;
-            gehaltJanett = 0;
-            Kindergeld = 0;
-            Kinderzuschlag = 0;
-            Unterhalt_Lilly = 0;
-            Wohngeld = 0;
-            sonstige_Einnahmen = 0;
-
-
-            // Alle Ausgaben zurücksetzen
-            mieteWert = 0;
-            stromWert = 0;
-            internetWert = 0;
-            handysWert = 0;
-            lebensmittelWert = 0;
-            drogerieWert = 0;
-            versicherungenWert = 0;
-            tankenWert = 0;
-            kredit1Wert = 0;
-            dispoBankWert = 0;
-            amazonWert = 0;
-            netflixWert = 0;
-            disneyWert = 0;
-            gezWert = 0;
-            spotifyWert = 0;
-            autoleasingWert = 0;
-            kindergartenWert = 0;
-            klarnaWert = 0;
-
-            // Gesamtsummen zurücksetzen
-            gesamtAusgaben = 0;
-            gesamtEinnahmen = 0;
-
-            MessageBox.Show(
-                "Die gespeicherten Werte wurden zurückgesetzt.",
-                "Zurücksetzen abgeschlossen",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-
-            // Dashboard neu laden
-            DashboardButton_Click(sender, e);
-        }
-        #endregion
+        Closed += (_, _) => storageLock?.Dispose();
+        if (recoveryRequired)
+            ShowSettings();
+        else
+            ShowDashboard();
     }
-} // beendet den Namespace
+
+    private static bool StorageError(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or
+            InvalidOperationException or NullReferenceException or OverflowException;
+
+    private bool Change(Action<FinanceData> edit)
+    {
+        if (recoveryRequired)
+        {
+            Error("Bitte stelle zuerst eine Sicherung unter Einstellungen wieder her.");
+            return false;
+        }
+
+        var changed = new FinanceData
+        {
+            Version = data.Version,
+            Income = new(data.Income),
+            Categories = new(data.Categories),
+            Expenses = new(data.Expenses),
+            Obligations = new(data.Obligations),
+            Payments = new(data.Payments),
+            PlannedRepayments = new(data.PlannedRepayments),
+            ForecastMonths = data.ForecastMonths
+        };
+        edit(changed);
+        return Save(changed);
+    }
+
+    private bool Save(FinanceData changed)
+    {
+        try
+        {
+            storage.Save(changed, preserveBackup: recoveryRequired);
+            data = changed;
+            recoveryRequired = false;
+            return true;
+        }
+        catch (Exception ex) when (StorageError(ex))
+        {
+            Error("Die Finanzdaten konnten nicht gespeichert werden. Prüfe den Speicherort und versuche es erneut.");
+            return false;
+        }
+    }
+
+    private void Error(string message) =>
+        MessageBox.Show(this, message, "Finanzplaner", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    private bool Confirm(string message) =>
+        MessageBox.Show(this, message, "Finanzplaner", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private static string Money(decimal value) => value.ToString("C2", German);
+    private static string Date(DateTime? value) => value?.ToString("d", German) ?? "–";
+
+    private StackPanel OpenPage(string title, string? description = null)
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 32, FontWeight = FontWeights.Bold, Foreground = Navy });
+        if (description is not null)
+            panel.Children.Add(new TextBlock
+            {
+                Text = description, Foreground = Brushes.DarkSlateGray, FontSize = 15,
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10)
+            });
+
+        InhaltsBereich.Children.Clear();
+        InhaltsBereich.Children.Add(new ScrollViewer
+        {
+            Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        });
+        return panel;
+    }
+
+    private static WrapPanel Actions(Panel parent)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 8) };
+        parent.Children.Add(row);
+        return row;
+    }
+
+    private static Button AddButton(Panel panel, string title, Action run, Brush? color = null)
+    {
+        var button = new Button
+        {
+            Content = title, Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 6),
+            Background = color ?? Navy, Foreground = Brushes.White
+        };
+        button.Click += (_, _) => run();
+        panel.Children.Add(button);
+        return button;
+    }
+
+    private static void Cards(Panel panel, params (string Title, string Value, Brush Color)[] values)
+    {
+        var row = Actions(panel);
+        foreach (var value in values)
+        {
+            var card = new StackPanel();
+            card.Children.Add(new TextBlock { Text = value.Title, Foreground = Brushes.DarkSlateGray });
+            card.Children.Add(new TextBlock
+            {
+                Text = value.Value, FontSize = 22, FontWeight = FontWeights.Bold,
+                Foreground = value.Color, TextWrapping = TextWrapping.Wrap
+            });
+            row.Children.Add(new Border
+            {
+                Background = Brushes.White, Width = 205, CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14), Margin = new Thickness(0, 0, 10, 10), Child = card
+            });
+        }
+    }
+
+    private static void Caption(Panel panel, string text) => panel.Children.Add(new TextBlock
+    {
+        Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6)
+    });
+
+    private static DataGrid Table(Panel panel, System.Collections.IEnumerable rows,
+        params (string Title, string Property)[] columns)
+    {
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false,
+            SelectionMode = DataGridSelectionMode.Single, ItemsSource = rows, MaxHeight = 440,
+            HeadersVisibility = DataGridHeadersVisibility.Column, AlternatingRowBackground = Brushes.AliceBlue,
+            Margin = new Thickness(0, 8, 0, 10)
+        };
+        foreach (var column in columns)
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = column.Title, Binding = new System.Windows.Data.Binding(column.Property),
+                MinWidth = 75
+            });
+
+        panel.Children.Add(grid);
+        return grid;
+    }
+
+    private void DashboardButton_Click(object sender, RoutedEventArgs e) => Open(ShowDashboard);
+    private void EinnahmenButton_Click(object sender, RoutedEventArgs e) => Open(ShowIncome);
+    private void AusgabenButton_Click(object sender, RoutedEventArgs e) => Open(ShowExpenses);
+    private void Obligations_Click(object sender, RoutedEventArgs e) => Open(() => ShowObligations());
+    private void Forecast_Click(object sender, RoutedEventArgs e) => Open(ShowForecast);
+    private void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings();
+
+    private void Open(Action show)
+    {
+        if (recoveryRequired)
+            ShowSettings();
+        else
+            show();
+    }
+
+    private void ShowIncome()
+    {
+        var panel = OpenPage("Einnahmen", "Trage hier deine monatlichen Einnahmen ein.");
+        var form = new FinanceForm(panel);
+        var names = IncomeNames.Union(data.Income.Keys).ToArray();
+        foreach (string name in names)
+            form.Text(name, data.Income.GetValueOrDefault(name).ToString("N2"), 300);
+
+        AddButton(Actions(panel), "Einnahmen speichern", () =>
+        {
+            try
+            {
+                var income = names.ToDictionary(x => x, x => form.Amount(x));
+                if (Change(d => d.Income = income))
+                    MessageBox.Show(this, $"Gesamteinnahmen  {Money(income.Values.Sum())}", "Einnahmen gespeichert");
+            }
+            catch (FormatException ex) { Error(ex.Message); }
+        }, Green);
+    }
+
+    private void ShowSettings()
+    {
+        var panel = OpenPage("Einstellungen");
+        if (recoveryRequired)
+            Caption(panel, "Der Datenspeicher konnte nicht geöffnet werden. Prüfe die Meldung oder stelle eine Sicherung wieder her.");
+        Caption(panel, storage.Path);
+        var buttons = Actions(panel);
+        if (!recoveryRequired)
+            AddButton(buttons, "Sicherung exportieren", () =>
+            {
+                var dialog = new SaveFileDialog { Filter = "JSON-Sicherung (*.json)|*.json", FileName = "Finanzplaner-Sicherung.json" };
+                if (dialog.ShowDialog(this) != true)
+                    return;
+                try { storage.Export(dialog.FileName, data); }
+                catch (InvalidOperationException ex) { Error(ex.Message); }
+                catch (Exception ex) when (StorageError(ex)) { Error("Die Sicherung konnte nicht geschrieben werden."); }
+            });
+        if (storageLock is null)
+            return;
+
+        AddButton(buttons, "Sicherung wiederherstellen", () =>
+        {
+            var dialog = new OpenFileDialog { Filter = "Finanzplaner-Dateien (*.json;*.bak)|*.json;*.bak|Alle Dateien|*.*" };
+            if (dialog.ShowDialog(this) == true)
+                Restore(dialog.FileName);
+        });
+        if (File.Exists(storage.BackupPath))
+            AddButton(buttons, "Letzte lokale Sicherung wiederherstellen", () => Restore(storage.BackupPath));
+    }
+
+    private void Restore(string source)
+    {
+        try
+        {
+            FinanceData restored = storage.Read(source);
+            if (!Confirm("Möchtest du den aktuellen Datenstand durch diese Sicherung ersetzen?"))
+                return;
+            if (Save(restored))
+                ShowDashboard();
+        }
+        catch (Exception ex) when (StorageError(ex))
+        {
+            Error("Die Sicherung konnte nicht gelesen werden oder enthält ungültige Finanzdaten.");
+        }
+    }
+}

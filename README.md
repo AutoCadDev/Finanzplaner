@@ -1,0 +1,52 @@
+# Finanzplaner 2.0
+
+Die Desktop-Anwendung liegt unter `Finanzplaner.WPF/Finanzplaner.WPF`.
+Zum Starten unter Windows mit installiertem .NET-8-SDK:
+
+```powershell
+dotnet run --project Finanzplaner.WPF/Finanzplaner.WPF/Finanzplaner.csproj
+```
+
+Die WPF-Anwendung speichert lokal in `%LOCALAPPDATA%\Finanzplaner\finanzen.json`.
+Unter **Einstellungen** lassen sich Sicherungen exportieren und wiederherstellen.
+Beim Speichern wird der vorherige Datenstand als `finanzen.json.bak` vorgehalten.
+Die bisherige WPF-Version hatte keine gespeicherte Datendatei. Beim ersten Start
+erscheinen ihre 18 Ausgabenbezeichnungen als bearbeitbare Einträge mit Betrag null.
+
+## Berechnungsregeln
+
+- Der Ausgabendurchschnitt verteilt wiederkehrende Beträge über ihr Intervall.
+  Der Monatsüberschuss berücksichtigt die tatsächlichen Fälligkeitsmonate.
+  Mit **Verpflichtung zuordnen** wird eine Ausgabe aus der Haushaltsrechnung
+  ausgeklammert. Ihre Daten bleiben verfügbar und die Zuordnung lässt sich lösen.
+- Reguläre Zahlungen werden auf die ältesten offenen Raten angerechnet.
+  Der vor der Erfassung gezahlte Betrag wird bei der Ersteinrichtung wie
+  reguläre Tilgung behandelt. Sondertilgungen senken die Restschuld.
+- Überfällige Raten gehen als offene Beträge in den laufenden Prognosemonat ein.
+  Das vereinbarte Zahlungsende dient als Vertragsangabe. Das Prognoseende ergibt
+  sich aus dem Tilgungsverlauf für den eingegebenen Gesamtbetrag.
+- Pausierte und archivierte Verpflichtungen haben keinen laufenden Ratenplan.
+  Beim Fortsetzen nach einer Pause startet die Planung mit der ersten
+  vereinbarten Fälligkeit ab dem Fortsetzungstag auf Basis der bestehenden
+  Restschuld. Buchungen bleiben in der Historie.
+- Zukünftige Sondertilgungen können in den Verpflichtungsdetails geplant werden.
+  **Als Zahlung erfassen** überführt eine Planung in eine tatsächliche Buchung.
+  Die Prognose schreibt Einnahmen und Ausgaben fort und rechnet ohne zukünftige
+  Zinsen oder Gebühren.
+
+Die Geschäftslogik liegt in `Services`, die persistierten Datenstrukturen in
+`Models`. Die Ansichten ergänzen das bestehende WPF-Code-behind. Berechnete
+Kennzahlen entstehen beim Anzeigen aus den aktuellen Daten.
+
+## Prüfen
+
+```sh
+dotnet build Finanzplaner.WPF/Finanzplaner.WPF/Finanzplaner.csproj -p:EnableWindowsTargeting=true
+dotnet run --project tests/FinanceChecks
+```
+
+Der zweite Befehl prüft die Berechnungen und Sicherungen mit synthetischen Daten
+und funktioniert auch ohne WPF-Laufzeit. Für die Oberflächenprüfung unter Windows
+eine Ausgabe und eine Verpflichtung hinzufügen, eine Zahlung korrigieren, eine
+Ausgabe zuordnen und die Summe im Dashboard kontrollieren. Danach den
+Prognosezeitraum wechseln, die Anwendung neu starten und den Datenstand prüfen.
