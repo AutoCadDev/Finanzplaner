@@ -156,6 +156,7 @@ finally
     Directory.Delete(folder, recursive: true);
 }
 
+WealthChecks.Run();
 Console.WriteLine("Alle Fach- und Speicherdatentests erfolgreich.");
 
 static PaymentObligation Debt(decimal principal, decimal rate, DateTime start, int day) =>

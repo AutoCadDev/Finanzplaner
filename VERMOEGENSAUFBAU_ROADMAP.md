@@ -38,3 +38,29 @@ Simulationen sind lokal und lösen keine Banktransaktionen aus.
 Das Windows-Ziel kann mit `EnableWindowsTargeting=true` gebaut werden.
 Die vorhandene Linux-Umgebung kann die WPF-Oberfläche nicht starten. Die
 Fachtests laufen plattformunabhängig über `tests/FinanceChecks`.
+
+## Entwicklungsstand und Abnahme
+
+| Paket | Implementierung | Prüfung |
+|---|---|---|
+| VA-01 | Bestehende WPF- und Speicherarchitektur analysiert und dokumentiert | Ausgangsbuild erfolgreich |
+| VA-02 | Neue Modelldaten, JSON-Migration V1 → V2, Original-Sicherung und Validierung | Build, Lade- und Migrationstests |
+| VA-03 | Vermögenskonten, Historie, Transfers und explizite Übernahme alter Depotstände | Build, Transfer- und Nettovermögenstest |
+| VA-04 | Finanzübersicht, Finanzkennzahlen, Diagramme und fünf konfigurierbare Phasen | Build, Überschuss-, Phasen- und Sparquotentests |
+| VA-05 | Notgroschen auf Basis ausgewählter oder manueller Ausgaben, Zielrechner, Kinderziele | Build, 18.000-€-Reserve und Zieltests |
+| VA-06 | Schuldenkonditionen, Fristen, Schneeball, Lawine und freie Reihenfolge | Build, Vergleich Laufzeit und Zinskosten |
+| VA-07 | Finanzquellen, flexible Regeln, Ausnahmen, Entlastungen und explizite Bestätigung | Build, 150-€-Grenze, Einmalzahlung, Unterdeckung, Rundung und Zielneuordnung |
+| VA-08 | Sparplan- und Anlageverwaltung mit Kontozuordnung | Build, Modell- und Gesamtvermögensprüfungen |
+| VA-09 | Mehrere Renditeszenarien, Inflationswert, Einmalzahlungen, frei werdende Raten und Strategieübernahme | Build, Nullrendite, Zinseszins, Verluste und Einmalzahlungen |
+| VA-10 | Geführte Monatsabschlüsse, Korrekturverlauf und Jahresbericht | Build, Soll/Ist- und Historientests |
+| VA-11 | Konfigurierbare Meilensteine, Fortschritt, geschätzte und bestätigte Termine | Build, Meilensteinberechnungen |
+| VA-12 | Funktionsübergreifende Abnahme, vorhandene Fachtests und Abschlussbericht | Windows-Ziel erfolgreich kompiliert. Fachtests erfolgreich. WPF-Laufzeittest unter Windows ausstehend. |
+
+## Hinweise zur Modellierung
+
+Konten sind die Quelle für das Nettovermögen. Verknüpfte Anlagen und
+Sparzielreservierungen werden darin kein zweites Mal addiert. Geldquellen
+mit monatlichem Rhythmus beschreiben Anteile des bereits in der
+Haushaltsprognose enthaltenen Überschusses. Einmalige, separat erfasste
+Quellen sind auf ihren Monat begrenzt. Bestätigte Vorschläge sind lokale
+Planungsdaten und enthalten keinen Zahlungsauftrag an einen Dienst.

@@ -97,7 +97,8 @@ public partial class MainWindow
             Put(form, debt, last?.Debt ?? position.Debt);
             Put(form, reserve, last?.Reserve ?? position.Reserve);
             Put(form, next, last?.NextSavings ?? remainingNext);
-            form.Multiline(notes);
+            form.Multiline(notes, last is null && month < PaymentCalculationService.Month(today)
+                ? "Historischer Monat: Soll, Ist und damalige Restschuld bitte anhand der Unterlagen prüfen." : "");
         }, form =>
         {
             var checks = WealthHistoryService.Checklist.Where(form.Checked).ToArray();

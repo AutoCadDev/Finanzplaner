@@ -47,11 +47,12 @@ public partial class MainWindow
             ("Entschuldung · Schätzung", debtEnd, Navy),
             ("Notgroschen", target <= 0 ? "Ziel fehlt" : $"{Math.Min(1, position.Reserve / target):P0}", Green));
 
+        Caption(panel, "Nettovermögen = Kontostände abzüglich Restschulden. Die Sparquote verwendet die Netto-Sparleistung und das Nettoeinkommen des letzten Abschlusses.");
         int phase = data.Wealth.Stability.OverridePhase ?? suggestion;
         SectionTitle(panel, $"Phase {phase} · {WealthCalculationService.PhaseName(phase)}");
         Caption(panel, $"Vorgeschlagen aus Haushaltsdaten: Phase {suggestion} · {WealthCalculationService.PhaseName(suggestion)}.");
         var actions = Actions(panel);
-        AddButton(actions, "Phasen und Schwellenwerte", () => EditStability(suggestion));
+        AddButton(actions, "Phasen und Schwellenwerte", EditStability);
 
         string[] labels = { today.ToString("MMMM yyyy") };
         AddChart(panel, "Einnahmen und fällige Ausgaben", labels,
@@ -77,7 +78,7 @@ public partial class MainWindow
             Columns("Ist", closures.Select(x => x.ActualIncome - x.ActualCosts), new SKColor(11, 106, 96)));
     }
 
-    private void EditStability(int suggestion)
+    private void EditStability()
     {
         var current = data.Wealth.Stability;
         var options = new[] { new Choice<int?>(null, "Automatischer Vorschlag") }.Concat(Enumerable.Range(1, 5)
@@ -91,12 +92,13 @@ public partial class MainWindow
             Put(form, "Maximale Restschuld für Vermögensaufbau (€)", current.MaximumDebt);
             Put(form, "Sparquote für Optimierung (%)", current.OptimizationSavingsRate);
             Put(form, "Mindestüberschuss (€)", current.MinimumSurplus);
+            Put(form, "Vorlauf gerichtlicher Fristen (Tage)", current.CourtWarningDays);
         }, form => ChangeWealth(w => w with
         {
             Stability = new(form.Selected<Choice<int?>>("Aktuelle Phase").Value,
                 form.Amount("Grundabsicherung (€)", positive: true), Signed(form, "Sicherheit (Monate)", 0, 60),
                 form.Amount("Maximale Restschuld für Vermögensaufbau (€)"), Signed(form, "Sparquote für Optimierung (%)", 0),
-                form.Amount("Mindestüberschuss (€)"))
+                form.Amount("Mindestüberschuss (€)"), Whole(form, "Vorlauf gerichtlicher Fristen (Tage)", 0, 365))
         }));
         ShowWealthDashboard();
     }

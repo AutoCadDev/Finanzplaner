@@ -5,14 +5,14 @@ public sealed record MilestoneProgress(decimal Progress, decimal? Missing, DateT
 public static class WealthMilestoneService
 {
     public static MilestoneProgress Evaluate(WealthMilestone milestone, WealthPosition position, bool overdue,
-        DateTime today, DateTime? payoff, decimal reserveMonthly, IReadOnlyList<GrowthPoint> projection)
+        DateTime today, DateTime? payoff, decimal reserveMonthly, IReadOnlyList<GrowthPoint> projection,
+        decimal originalDebt)
     {
         if (milestone.Kind == MilestoneKind.KeineÜberfälligenForderungen)
             return new(overdue ? 0 : 100, null, overdue ? null : today, !overdue);
         if (milestone.Kind == MilestoneKind.Schuldenfreiheit)
         {
-            decimal progress = projection.Count == 0 ? 0 :
-                Math.Max(0, 100 - position.Debt / Math.Max(1, projection[0].RemainingDebt) * 100);
+            decimal progress = originalDebt > 0 ? Math.Clamp(100 * (1 - position.Debt / originalDebt), 0, 100) : 0;
             return new(position.Debt == 0 ? 100 : progress, position.Debt, payoff, position.Debt == 0);
         }
 

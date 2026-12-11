@@ -42,7 +42,8 @@ public sealed record PortfolioSnapshot(DateTime Date, decimal Securities, decima
 
 public sealed class FinanceData
 {
-    public int Version { get; set; } = 1;
+    public const int CurrentVersion = 2;
+    public int Version { get; set; } = CurrentVersion;
     public Dictionary<string, decimal> Income { get; set; } = new();
     public List<string> Categories { get; set; } = new()
     {

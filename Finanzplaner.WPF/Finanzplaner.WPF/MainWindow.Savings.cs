@@ -23,12 +23,25 @@ public partial class MainWindow
             ("Geplante Sparrate / Monat", Money(data.SavingsGoals.Sum(x => x.MonthlyContribution)), Navy));
         Caption(panel, "Sparraten dienen hier der Zielplanung. Dein Monatsüberschuss bleibt davon unberührt.");
 
+        var filters = Actions(panel);
+        var categories = new[] { new Choice<GoalCategory?>(null, "Alle Kategorien") }
+            .Concat(Enum.GetValues<GoalCategory>().Select(x => new Choice<GoalCategory?>(x, x.ToString()))).ToArray();
+        var categoryFilter = new ComboBox { ItemsSource = categories, SelectedIndex = 0, DisplayMemberPath = "Label", MinWidth = 155 };
+        filters.Children.Add(new Label { Content = "Zielkategorie", Target = categoryFilter });
+        filters.Children.Add(categoryFilter);
         var actions = Actions(panel);
-        var goals = Table(panel, data.SavingsGoals.Select(x => new GoalRow(x, Money(x.Target), Money(x.Saved),
-            Money(x.Remaining), Money(x.MonthlyContribution), Date(x.TargetDate),
-            x.Remaining == 0 ? "Erreicht" : $"{x.Progress:N1} %", (double)x.Progress)).ToArray(),
+        var goals = Table(panel, Array.Empty<GoalRow>(),
             ("Sparziel", "Goal.Name"), ("Zielbetrag", "Target"), ("Gespart", "Saved"), ("Noch offen", "Remaining"),
             ("Sparrate / Monat", "Contribution"), ("Zieldatum", "TargetDate"), ("Stand", "ProgressLabel"));
+        void Filter()
+        {
+            var category = (categoryFilter.SelectedItem as Choice<GoalCategory?>)?.Value;
+            goals.ItemsSource = data.SavingsGoals.Where(x => category is null || Details(x).Category == category)
+                .Select(x => new GoalRow(x, Money(x.Target), Money(x.Saved), Money(x.Remaining), Money(x.MonthlyContribution),
+                    Date(GoalDeadline(x, Details(x))), x.Remaining == 0 ? "Erreicht" : $"{x.Progress:N1} %", (double)x.Progress)).ToArray();
+        }
+        categoryFilter.SelectionChanged += (_, _) => Filter();
+        Filter();
         var progress = new FrameworkElementFactory(typeof(ProgressBar));
         progress.SetValue(FrameworkElement.HeightProperty, 14d);
         progress.SetValue(Control.ForegroundProperty, Green);

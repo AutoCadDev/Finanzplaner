@@ -63,6 +63,13 @@ Die Spar- und Depotdaten werden zusammen mit den anderen Finanzdaten lokal
 gespeichert und gesichert. Vorhandene Finanzdateien öffnen sich mit leeren
 Sparzielen und Depotständen.
 
+## Vermögensaufbau und Finanzautomatisierung
+
+Die neue Finanzübersicht verbindet den Haushalt mit Vermögenskonten,
+Rücklagen, Sparplänen und regelbasierten Vorschlägen. Bedienung,
+Datenmigration und Prüfstatus stehen im [Abschlussbericht](VERMOEGENSAUFBAU_ABSCHLUSSBERICHT.md).
+Die Arbeitspakete stehen in der [Roadmap](VERMOEGENSAUFBAU_ROADMAP.md).
+
 ## Prüfen
 
 ```sh

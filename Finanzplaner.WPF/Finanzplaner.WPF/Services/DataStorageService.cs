@@ -9,6 +9,7 @@ public sealed class DataStorageService
     public DataStorageService(string path) => Path = path;
     public string Path { get; }
     public string BackupPath => Path + ".bak";
+    public string MigrationBackupPath => Path + ".v1.bak";
 
     public FinanceData Load() => File.Exists(Path) ? Read(Path) :
         File.Exists(BackupPath) ? Read(BackupPath) : FinanceData.CreateDefault();
@@ -16,7 +17,7 @@ public sealed class DataStorageService
     public FinanceData Read(string source)
     {
         var data = JsonSerializer.Deserialize<FinanceData>(File.ReadAllText(source), Options);
-        if (data is null || data.Version != 1)
+        if (data is null || data.Version is < 1 or > FinanceData.CurrentVersion)
             throw new InvalidDataException("Die Datei hat ein unbekanntes Finanzplaner-Datenformat.");
 
         if (data.Income is null || data.Categories is null || data.Expenses is null ||
@@ -50,17 +51,35 @@ public sealed class DataStorageService
             }))
             throw new InvalidDataException("Die Finanzdaten enthalten ungültige Beträge, IDs oder Zuordnungen.");
 
+        WealthDataValidation.Validate(data);
+        data.Version = FinanceData.CurrentVersion;
         return data;
     }
 
-    public void Save(FinanceData data, bool preserveBackup = false) =>
+    public void Save(FinanceData data, bool preserveBackup = false)
+    {
+        if (File.Exists(Path) && !File.Exists(MigrationBackupPath))
+        {
+            // Der Originalstand bleibt auch nach weiteren Speichervorgängen erhalten.
+            try
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(Path));
+                if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty(nameof(FinanceData.Version), out var version) &&
+                    version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out int number) && number == 1)
+                    File.Copy(Path, MigrationBackupPath);
+            }
+            catch (JsonException) when (preserveBackup) { }
+        }
         Write(Path, data, preserveBackup ? null : BackupPath);
+    }
 
     public void Export(string destination, FinanceData data)
     {
         string fullPath = System.IO.Path.GetFullPath(destination);
         if (StringComparer.OrdinalIgnoreCase.Equals(fullPath, Path) ||
-            StringComparer.OrdinalIgnoreCase.Equals(fullPath, BackupPath))
+            StringComparer.OrdinalIgnoreCase.Equals(fullPath, BackupPath) ||
+            StringComparer.OrdinalIgnoreCase.Equals(fullPath, MigrationBackupPath))
             throw new InvalidOperationException("Bitte wähle für den Export eine separate Datei.");
         Write(fullPath, data, null);
     }

@@ -47,9 +47,13 @@ public static class WealthCalculationService
         if (from == to || amount <= 0 || !source.Active || !target.Active ||
             source.BalanceOn(date) < amount || source.UpdatedOn > date || target.UpdatedOn > date)
             throw new ArgumentException("Wähle zwei verschiedene aktive Konten mit ausreichendem Bestand und ohne neueren Kontostand.");
-        return plan with { Accounts = plan.Accounts.Select(x => x.Id == from
-            ? WithBalance(x, date, x.BalanceOn(date) - amount)
-            : x.Id == to ? WithBalance(x, date, x.BalanceOn(date) + amount) : x).ToArray() };
+        return plan with
+        {
+            Accounts = plan.Accounts.Select(x => x.Id == from
+                ? WithBalance(x, date, x.BalanceOn(date) - amount)
+                : x.Id == to ? WithBalance(x, date, x.BalanceOn(date) + amount) : x).ToArray(),
+            Transfers = plan.Transfers.Append(new AccountTransfer(Guid.NewGuid(), from, to, amount, date)).ToArray()
+        };
     }
 
     public static decimal SavingsRate(decimal saving, decimal income) => income > 0 ? saving / income * 100 : 0;
@@ -59,7 +63,7 @@ public static class WealthCalculationService
         var open = data.Obligations.Where(x => PaymentCalculationService.Remaining(data, x) > 0)
             .Select(x => x.Id).ToHashSet();
         return projections.Any(x => x.Rates.Any(r => r.Date < today.Date)) ||
-            data.Wealth.Debts.Any(x => open.Contains(x.ObligationId) && x.CourtDeadline <= today.Date.AddDays(30));
+            data.Wealth.Debts.Any(x => open.Contains(x.ObligationId) && x.CourtDeadline <= today.Date.AddDays(data.Wealth.Stability.CourtWarningDays));
     }
 
     public static int Phase(FinanceData data, WealthPosition position, decimal surplus, decimal savingsRate,

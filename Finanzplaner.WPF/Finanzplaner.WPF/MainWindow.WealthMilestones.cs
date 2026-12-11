@@ -32,13 +32,12 @@ public partial class MainWindow
         decimal originalDebt = data.Obligations.Sum(x => x.OriginalAmount);
         var rows = data.Wealth.Milestones.Select(x =>
         {
-            var progress = WealthMilestoneService.Evaluate(x, context.Position, overdue, today, end, reserveMonthly, growth);
-            decimal value = x.Kind == MilestoneKind.Schuldenfreiheit && originalDebt > 0
-                ? Math.Clamp(100 * (1 - context.Position.Debt / originalDebt), 0, 100) : progress.Progress;
+            var progress = WealthMilestoneService.Evaluate(x, context.Position, overdue, today, end, reserveMonthly, growth,
+                originalDebt);
             return new MilestoneRow(x, x.Target > 0 ? Money(x.Target) : "–",
                 progress.Missing.HasValue ? Money(progress.Missing.Value) : "–", Date(progress.Estimate),
                 Date(x.AchievedOn), progress.Reached ? "Erreicht" : x.AchievedOn.HasValue ? "Erneut offen" : "In Planung",
-                $"{value:N1} %", (double)value, progress.Reached);
+                $"{progress.Progress:N1} %", (double)progress.Progress, progress.Reached);
         }).ToArray();
         var actions = Actions(panel);
         var table = Table(panel, rows, ("Meilenstein", "Item.Name"), ("Ziel", "Target"), ("Fehlt", "Missing"),

@@ -8,6 +8,9 @@ public sealed record AllocationDraft(decimal Budget, IReadOnlyList<AllocationLin
 
 public static class WealthAllocationService
 {
+    public static IEnumerable<ApprovedAllocation> ActiveApprovals(WealthPlan plan, DateTime month) =>
+        plan.Approvals.Where(x => x.Recurring ? x.Month <= month : x.Month == month);
+
     private static decimal Cents(decimal value) => decimal.Floor(value * 100) / 100;
 
     public static IEnumerable<AllocationSource> Sources(FinanceData data, DateTime month, decimal surplus)
@@ -48,9 +51,11 @@ public static class WealthAllocationService
         int phase, bool critical, DateTime today, ISet<Guid>? excluded = null)
     {
         var warnings = new List<string>();
-        var approved = data.Wealth.Approvals.Where(x => x.Month == month).ToArray();
+        var approved = ActiveApprovals(data.Wealth, month).ToArray();
         if (approved.Any(x => x.SourceKey == source.Key))
             return new(0, Array.Empty<AllocationLine>(), new[] { "Für diese Quelle wurde bereits ein Vorschlag bestätigt." });
+        if (source.Recurring && data.Wealth.Approvals.Any(x => x.Recurring && x.Month > month))
+            return new(0, Array.Empty<AllocationLine>(), new[] { "Es bestehen bereits spätere Daueraufträge. Wähle deren Startmonat oder prüfe die bestehenden Bestätigungen." });
         if (surplus < 0 || critical)
             return new(0, Array.Empty<AllocationLine>(), new[] { "Unterdeckung oder kritische Fälligkeiten haben Vorrang. Es wird kein zusätzlicher Sparbetrag vorgeschlagen." });
 

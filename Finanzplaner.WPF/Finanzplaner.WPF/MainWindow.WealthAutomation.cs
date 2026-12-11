@@ -84,7 +84,9 @@ public partial class MainWindow
             ShowPreview();
 
             SectionTitle(result, "Bestätigte Bankaufträge zum Einrichten oder Anpassen");
-            var saved = data.Wealth.Approvals.Where(x => x.Month == selected.Value.Month).ToArray();
+            var saved = WealthAllocationService.ActiveApprovals(data.Wealth, selected.Value.Month).ToArray();
+            if (saved.Where(x => x.Recurring).SelectMany(x => x.Lines).Sum(x => x.Amount) > Math.Max(0, selected.Value.Surplus))
+                Caption(result, "Die bestätigten monatlichen Beträge überschreiten den aktuellen Haushaltsüberschuss. Prüfe die bestehenden Aufträge.");
             Table(result, saved.SelectMany(x => x.Lines.Select(line => new
             {
                 x.SourceName, line.Name, Timing = x.Recurring ? "Monatlich" : "Einmalig", Amount = Money(line.Amount)

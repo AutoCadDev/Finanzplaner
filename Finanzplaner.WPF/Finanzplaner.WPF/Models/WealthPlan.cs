@@ -14,6 +14,7 @@ public enum AllocationKind { Festbetrag, Prozent }
 public enum AllocationTarget { Notgroschen, Schuldentilgung, Sparziel, Sparplan, Sonstiges }
 public enum MilestoneKind { KeineÜberfälligenForderungen, Rücklagen, Schuldenfreiheit, Nettovermögen }
 
+public sealed record AccountTransfer(Guid Id, Guid From, Guid To, decimal Amount, DateTime Recorded);
 public sealed record BalanceEntry(DateTime Date, decimal Value);
 public sealed record AssetAccount(Guid Id, string Name, AssetKind Kind, string Owner, string Institution,
     decimal OpeningValue, decimal AnnualRate, decimal MonthlyDeposit, Availability Availability,
@@ -35,7 +36,7 @@ public sealed record InvestmentPlan(Guid Id, string Name, string Identifier, Inv
     decimal AnnualReturn, decimal AnnualCost, DateTime Start, int Day, int Years, PlanStatus Status);
 public sealed record StabilitySettings(int? OverridePhase = null, decimal StarterReserve = 1000,
     decimal SecurityMonths = 3, decimal MaximumDebt = 0, decimal OptimizationSavingsRate = 20,
-    decimal MinimumSurplus = 0);
+    decimal MinimumSurplus = 0, int CourtWarningDays = 30);
 public sealed record EmergencySettings(ReserveTarget Target = ReserveTarget.Grundabsicherung,
     decimal CustomTarget = 1000, decimal? NecessaryExpenses = null);
 public sealed record AllocationRule(Guid Id, string Name, AllocationTarget Target, Guid? TargetId,
@@ -59,6 +60,7 @@ public sealed record WealthMilestone(Guid Id, string Name, MilestoneKind Kind, d
 public sealed record WealthPlan
 {
     public IReadOnlyList<AssetAccount> Accounts { get; init; } = Array.Empty<AssetAccount>();
+    public IReadOnlyList<AccountTransfer> Transfers { get; init; } = Array.Empty<AccountTransfer>();
     public IReadOnlyDictionary<Guid, GoalDetails> Goals { get; init; } = new Dictionary<Guid, GoalDetails>();
     public IReadOnlyList<InvestmentPlan> Investments { get; init; } = Array.Empty<InvestmentPlan>();
     public IReadOnlyList<DebtDetails> Debts { get; init; } = Array.Empty<DebtDetails>();

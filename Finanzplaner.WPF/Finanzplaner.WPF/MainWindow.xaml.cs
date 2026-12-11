@@ -59,7 +59,7 @@ public partial class MainWindow : Window
     }
 
     private static bool StorageError(Exception ex) =>
-        ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or
+        ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or
             InvalidOperationException or NullReferenceException or OverflowException;
 
     private bool Change(Action<FinanceData> edit)
@@ -92,6 +92,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            WealthDataValidation.Validate(changed);
             storage.Save(changed, preserveBackup: recoveryRequired);
             data = changed;
             recoveryRequired = false;
@@ -321,6 +322,8 @@ public partial class MainWindow : Window
         });
         if (File.Exists(storage.BackupPath))
             AddButton(buttons, "Letzte lokale Sicherung wiederherstellen", () => Restore(storage.BackupPath));
+        if (File.Exists(storage.MigrationBackupPath))
+            AddButton(buttons, "Sicherung vor der Vermögens-Erweiterung", () => Restore(storage.MigrationBackupPath));
     }
 
     private void Restore(string source)

@@ -168,9 +168,28 @@ public partial class MainWindow
         }, Green);
         Table(panel, account.History.OrderByDescending(x => x.Date).Select(x => new { Day = Date(x.Date), Value = Money(x.Value) }).ToArray(),
             ("Datum", "Day"), ("Kontostand", "Value"));
+        if (account.History.Count > 1)
+        {
+            var points = account.History.OrderBy(x => x.Date).ToArray();
+            AddChart(panel, "Kontostand im Verlauf", points.Select(x => Date(x.Date)).ToArray(),
+                Line("Kontostand", points.Select(x => x.Value), new SkiaSharp.SKColor(11, 106, 96)));
+        }
         var goals = data.SavingsGoals.Where(x => data.Wealth.Goals.GetValueOrDefault(x.Id)?.AccountId == account.Id).ToArray();
         if (goals.Length > 0)
+        {
             Caption(panel, $"Verknüpfte Ziele · {string.Join(", ", goals.Select(x => x.Name))}");
+            if (goals.Sum(x => x.Saved) > account.BalanceOn(DateTime.Today))
+                Caption(panel, "Die Zielreservierungen überschreiten den aktuellen Kontostand.");
+        }
+        var transfers = data.Wealth.Transfers.Where(x => x.From == account.Id || x.To == account.Id).Reverse().ToArray();
+        if (transfers.Length > 0)
+        {
+            SectionTitle(panel, "Interne Transfers");
+            Table(panel, transfers.Select(x => new { Day = Date(x.Recorded),
+                From = data.Wealth.Accounts.Single(a => a.Id == x.From).Name,
+                To = data.Wealth.Accounts.Single(a => a.Id == x.To).Name, Amount = Money(x.Amount) }).ToArray(),
+                ("Datum", "Day"), ("Von", "From"), ("Nach", "To"), ("Betrag", "Amount"));
+        }
     }
 
     private void EditTransfer()
