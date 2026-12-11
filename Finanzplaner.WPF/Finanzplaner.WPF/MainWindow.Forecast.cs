@@ -162,7 +162,10 @@ public partial class MainWindow
         Name = name, Values = values.Select(x => (double)x).ToArray(), Fill = new SolidColorPaint(color)
     };
 
-    private static void AddChart(Panel panel, string title, string[] labels, params ISeries[] series)
+    private static void AddChart(Panel panel, string title, string[] labels, params ISeries[] series) =>
+        AddChart(panel, title, labels, "€", series);
+
+    private static void AddChart(Panel panel, string title, string[] labels, string unit, params ISeries[] series)
     {
         var chartPanel = new StackPanel();
         SectionTitle(chartPanel, title);
@@ -170,7 +173,7 @@ public partial class MainWindow
         {
             Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
             XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
-            YAxes = new[] { new Axis { Labeler = value => value.ToString("C0", German) } }
+            YAxes = new[] { new Axis { Labeler = value => $"{value.ToString("N0", German)} {unit}" } }
         });
         panel.Children.Add(Surface(chartPanel, new Thickness(16, 4, 16, 12), new Thickness(0, 5, 0, 12)));
     }

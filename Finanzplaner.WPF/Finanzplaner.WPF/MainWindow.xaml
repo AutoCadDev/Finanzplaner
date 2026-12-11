@@ -46,6 +46,8 @@
                                  Tag="&#xE9D9;" Click="Forecast_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Sparübersicht"
                                  Tag="&#xE825;" Click="Savings_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzübersicht"
+                                 Tag="&#xE9D9;" Click="WealthDashboard_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Vermögensübersicht"
                                  Tag="&#xE8D7;" Click="WealthAccounts_Click"/>
                     <Border Background="#34495F" Height="1" Margin="10,14,10,14"/>
