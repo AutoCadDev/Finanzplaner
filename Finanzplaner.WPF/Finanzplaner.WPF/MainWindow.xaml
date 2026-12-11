@@ -58,6 +58,8 @@
                                  Tag="&#xE9D9;" Click="Investments_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Vermögensprognose"
                                  Tag="&#xE9D9;" Click="WealthProjection_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Monatsabschluss"
+                                 Tag="&#xE787;" Click="MonthlyClose_Click"/>
                     <Border Background="#34495F" Height="1" Margin="10,14,10,14"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Einstellungen"
                                  Tag="&#xE713;" Click="Settings_Click"/>
