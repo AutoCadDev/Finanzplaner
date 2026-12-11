@@ -23,13 +23,14 @@ public static class CompoundGrowthService
         decimal inflation = MonthlyFactor(input.Inflation);
         decimal priceLevel = 1;
         decimal debtBalance = initialDebt;
+        var additional = (input.AdditionalDeposits ?? Array.Empty<ProjectionDeposit>()).ToLookup(x => x.Month);
         var points = new List<GrowthPoint> { new(0, invested, value, value, debtBalance, released) };
 
         for (int month = 1; month <= input.Months; month++)
         {
             if (month > 1 && (month - 1) % 12 == 0)
                 contribution *= 1 + input.Increase / 100;
-            decimal paid = contribution + (input.ReinvestReleased ? released : 0);
+            decimal paid = contribution + (input.ReinvestReleased ? released : 0) + additional[month].Sum(x => x.Amount);
             invested += paid;
             value = value * growth + paid;
             priceLevel *= inflation;

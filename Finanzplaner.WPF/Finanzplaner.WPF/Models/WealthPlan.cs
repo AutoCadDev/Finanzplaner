@@ -46,8 +46,10 @@ public sealed record FundingEvent(Guid Id, string Name, FundingKind Kind, DateTi
 public sealed record AllocationLine(Guid RuleId, string Name, AllocationTarget Target, Guid? TargetId, decimal Amount);
 public sealed record ApprovedAllocation(Guid Id, DateTime Month, string SourceKey, string SourceName,
     bool Recurring, decimal Budget, IReadOnlyList<AllocationLine> Lines, DateTime ConfirmedAt);
+public sealed record ProjectionDeposit(int Month, decimal Amount);
 public sealed record ProjectionInput(decimal Capital, decimal Monthly, decimal Increase, int Months,
-    decimal OneTime, decimal Cost, decimal Inflation, bool ReinvestReleased);
+    decimal OneTime, decimal Cost, decimal Inflation, bool ReinvestReleased,
+    IReadOnlyList<ProjectionDeposit>? AdditionalDeposits = null);
 public sealed record ProjectionSettings(decimal Conservative = 3, decimal Medium = 6, decimal Optimistic = 8);
 public sealed record MonthClose(Guid Id, DateTime Month, DateTime Recorded, string Notes, IReadOnlyList<string> Checklist,
     decimal PlanIncome, decimal PlanCosts, decimal ActualIncome, decimal ActualCosts, decimal Savings,

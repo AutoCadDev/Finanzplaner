@@ -14,7 +14,7 @@ internal sealed class FinanceForm(Panel panel)
         fields.Add(name, control);
         var label = new Label { Content = name, Target = control, Padding = new Thickness(0, 4, 0, 5), FontWeight = FontWeights.Medium };
         panel.Children.Add(label);
-        control.MinHeight = 38;
+        control.MinHeight = Math.Max(38, control.MinHeight);
         control.Margin = new Thickness(0, 0, 0, 10);
         panel.Children.Add(control);
     }
@@ -22,6 +22,10 @@ internal sealed class FinanceForm(Panel panel)
     public void Text(string name, string? value = "", double width = double.NaN) =>
         Add(name, new TextBox { Text = value ?? "", Width = width,
             HorizontalAlignment = double.IsNaN(width) ? HorizontalAlignment.Stretch : HorizontalAlignment.Left });
+
+    public void Multiline(string name, string? value = "") =>
+        Add(name, new TextBox { Text = value ?? "", AcceptsReturn = true, MinLines = 3,
+            TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
     public void Date(string name, DateTime? value)
     {
