@@ -46,11 +46,25 @@ public partial class MainWindow
             else
                 Error("Bitte wähle ein Sparziel aus.");
         });
+        AddButton(actions, "Prognose und Einzahlungen", () =>
+        {
+            if (goals.SelectedItem is GoalRow row) ShowGoalForecast(row.Goal);
+            else Error("Bitte wähle ein Sparziel aus.");
+        });
         AddButton(actions, "Sparziel löschen", () =>
         {
             if (goals.SelectedItem is not GoalRow row)
                 Error("Bitte wähle ein Sparziel aus.");
-            else if (Confirm($"Sparziel „{row.Goal.Name}“ löschen?") && Change(d => d.SavingsGoals.Remove(row.Goal)))
+            else if (Confirm($"Sparziel „{row.Goal.Name}“ löschen?") && Change(d =>
+            {
+                d.SavingsGoals.Remove(row.Goal);
+                d.Wealth = d.Wealth with
+                {
+                    Goals = d.Wealth.Goals.Where(x => x.Key != row.Goal.Id).ToDictionary(),
+                    Rules = d.Wealth.Rules.Where(x => x.Target != AllocationTarget.Sparziel ||
+                        x.TargetId != row.Goal.Id).ToArray()
+                };
+            }))
                 ShowSavings();
         }, Red);
 
@@ -98,6 +112,7 @@ public partial class MainWindow
         const string name = "Bezeichnung", target = "Zielbetrag", saved = "Bereits gespart",
             monthly = "Geplante monatliche Sparrate", date = "Zieldatum (optional)";
         var goal = original ?? new SavingsGoal(Guid.NewGuid(), "", 0, 0, 0, null);
+        var detail = Details(goal);
         Edit(original is null ? "Sparziel hinzufügen" : "Sparziel bearbeiten", form =>
         {
             form.Text(name, goal.Name);
@@ -105,6 +120,16 @@ public partial class MainWindow
             form.Text(saved, goal.Saved.ToString("N2"));
             form.Text(monthly, goal.MonthlyContribution.ToString("N2"));
             form.Date(date, goal.TargetDate);
+            form.Choice("Zielkategorie", Enum.GetValues<GoalCategory>(), detail.Category);
+            form.Text("Eigentümer oder Begünstigter", detail.Beneficiary);
+            AccountChoice(form, "Zugeordnetes Konto", detail.AccountId);
+            form.Date("Startdatum", detail.Start);
+            Put(form, "Priorität", detail.Priority);
+            Put(form, "Verzinsung pro Jahr (%)", detail.AnnualRate);
+            form.Choice("Status", Enum.GetValues<PlanStatus>(), detail.Status);
+            form.Date("Geburtsdatum für Kinderziel", detail.BirthDate);
+            Put(form, "Zielalter", detail.TargetAge);
+            form.Text("Notizen", detail.Notes);
         }, form =>
         {
             var modified = goal with
@@ -113,13 +138,23 @@ public partial class MainWindow
                 Saved = form.Amount(saved), MonthlyContribution = form.Amount(monthly),
                 TargetDate = form.OptionalDate(date)
             };
-            return Change(d =>
+            var changed = detail with
             {
-                if (original is null)
-                    d.SavingsGoals.Add(modified);
-                else
-                    d.SavingsGoals[d.SavingsGoals.IndexOf(original)] = modified;
-            });
+                Category = form.Selected<GoalCategory>("Zielkategorie"),
+                Beneficiary = form.Value("Eigentümer oder Begünstigter"),
+                AccountId = form.Selected<Choice<Guid?>>("Zugeordnetes Konto").Value,
+                Start = form.RequiredDate("Startdatum"), Priority = Whole(form, "Priorität", 1, 999),
+                AnnualRate = Signed(form, "Verzinsung pro Jahr (%)"), Status = form.Selected<PlanStatus>("Status"),
+                BirthDate = form.OptionalDate("Geburtsdatum für Kinderziel"),
+                TargetAge = Whole(form, "Zielalter", 1, 80), Notes = form.Value("Notizen")
+            };
+            if (changed.Category == GoalCategory.Kinder &&
+                (string.IsNullOrWhiteSpace(changed.Beneficiary) || changed.BirthDate is null || changed.BirthDate > DateTime.Today))
+                throw new FormatException("Für ein Kinderziel werden ein Begünstigter und ein gültiges Geburtsdatum benötigt.");
+            if (modified.TargetDate < changed.Start)
+                throw new FormatException("Das Ziel darf nicht vor dem Startdatum liegen.");
+            ValidateReservation(modified, changed);
+            return SaveGoal(original, modified, changed);
         });
         ShowSavings();
     }
