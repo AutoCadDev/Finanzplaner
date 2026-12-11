@@ -81,6 +81,7 @@ public partial class MainWindow : Window
             PlannedRepayments = new(data.PlannedRepayments),
             SavingsGoals = new(data.SavingsGoals),
             PortfolioSnapshots = new(data.PortfolioSnapshots),
+            Wealth = data.Wealth,
             ForecastMonths = data.ForecastMonths
         };
         edit(changed);

@@ -55,6 +55,7 @@ public sealed class FinanceData
     public List<PlannedRepayment> PlannedRepayments { get; set; } = new();
     public List<SavingsGoal> SavingsGoals { get; set; } = new();
     public List<PortfolioSnapshot> PortfolioSnapshots { get; set; } = new();
+    public WealthPlan Wealth { get; set; } = new();
     public int ForecastMonths { get; set; } = 12;
 
     public static FinanceData CreateDefault()

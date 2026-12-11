@@ -21,7 +21,7 @@ public sealed class DataStorageService
 
         if (data.Income is null || data.Categories is null || data.Expenses is null ||
             data.Obligations is null || data.Payments is null || data.PlannedRepayments is null ||
-            data.SavingsGoals is null || data.PortfolioSnapshots is null)
+            data.SavingsGoals is null || data.PortfolioSnapshots is null || data.Wealth is null)
             throw new InvalidDataException("Die Datei enthält unvollständige Finanzdaten.");
 
         var obligations = data.Obligations.ToDictionary(x => x.Id);
