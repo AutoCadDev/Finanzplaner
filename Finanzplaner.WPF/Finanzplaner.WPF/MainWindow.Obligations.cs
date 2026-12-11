@@ -48,6 +48,7 @@ public partial class MainWindow
             ("Bereits getilgt", Money(data.Obligations.Sum(x => PaymentCalculationService.TotalPaid(data, x))), Green));
 
         var buttons = Actions(panel);
+        AddButton(buttons, "Schuldenstrategie und Fristen", ShowDebtStrategy);
         var table = Table(panel, rows, ("Gläubiger", "Item.CreditorName"), ("Aktenzeichen", "Item.ReferenceNumber"),
             ("Beschreibung", "Item.Description"), ("Zahlt", "PayerName"), ("Gesamtbetrag", "Original"), ("Getilgt", "Paid"),
             ("Restschuld", "Remaining"), ("Monatliche Rate", "Rate"), ("Zahlungsbeginn", "Start"),
@@ -110,6 +111,7 @@ public partial class MainWindow
             if (Confirm(message) && Change(d =>
             {
                 d.Obligations.Remove(x);
+                d.Wealth = d.Wealth with { Debts = d.Wealth.Debts.Where(y => y.ObligationId != x.Id).ToArray() };
                 d.Payments.RemoveAll(p => p.ObligationId == x.Id);
                 d.PlannedRepayments.RemoveAll(p => p.ObligationId == x.Id);
                 for (int i = 0; i < d.Expenses.Count; i++)
