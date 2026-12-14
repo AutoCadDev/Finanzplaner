@@ -33,12 +33,25 @@ public partial class MainWindow
         var goals = Table(panel, Array.Empty<GoalRow>(),
             ("Sparziel", "Goal.Name"), ("Zielbetrag", "Target"), ("Gespart", "Saved"), ("Noch offen", "Remaining"),
             ("Sparrate / Monat", "Contribution"), ("Zieldatum", "TargetDate"), ("Stand", "ProgressLabel"));
+        var goalChart = DetailSection(panel, "Sparfortschritt im Vergleich");
         void Filter()
         {
             var category = (categoryFilter.SelectedItem as Choice<GoalCategory?>)?.Value;
-            goals.ItemsSource = data.SavingsGoals.Where(x => category is null || Details(x).Category == category)
-                .Select(x => new GoalRow(x, Money(x.Target), Money(x.Saved), Money(x.Remaining), Money(x.MonthlyContribution),
+            var filtered = data.SavingsGoals.Where(x => category is null || Details(x).Category == category).ToArray();
+            goals.ItemsSource = filtered.Select(x => new GoalRow(x, Money(x.Target), Money(x.Saved), Money(x.Remaining), Money(x.MonthlyContribution),
                     Date(GoalDeadline(x, Details(x))), x.Remaining == 0 ? "Erreicht" : $"{x.Progress:N1} %", (double)x.Progress)).ToArray();
+            goalChart.Children.Clear();
+            var shown = filtered.OrderByDescending(x => x.Target).Take(8).ToArray();
+            if (shown.Length == 0)
+                Caption(goalChart, "Für diese Auswahl sind keine Sparziele vorhanden.");
+            else
+            {
+                if (shown.Length < filtered.Length)
+                    Caption(goalChart, "Gezeigt werden die acht Ziele mit dem größten Zielbetrag.");
+                goalChart.Children.Add(FinanceChart(shown.Select(x => x.Name).ToArray(), "€",
+                    StackedColumns("Vom Ziel erreicht", shown.Select(x => Math.Min(x.Target, x.Saved)), ChartTeal),
+                    StackedColumns("Bis zum Ziel offen", shown.Select(x => x.Remaining), ChartAmber)));
+            }
         }
         categoryFilter.SelectionChanged += (_, _) => Filter();
         Filter();

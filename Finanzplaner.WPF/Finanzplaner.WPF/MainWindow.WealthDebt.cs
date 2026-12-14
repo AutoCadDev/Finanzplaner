@@ -56,7 +56,7 @@ public partial class MainWindow
                 var baseline = DebtSimulationService.Simulate(data, DateTime.Today, strategy, 0);
                 var models = new[] { (Label: "Ohne Zusatztilgung", Model: baseline) }.Concat(
                     new[] { strategy }.Concat(Enum.GetValues<DebtStrategy>().Where(x => x != strategy))
-                        .Select(method => (Label: method.ToString(), Model: DebtSimulationService.Simulate(data, DateTime.Today, method, extra))));
+                        .Select(method => (Label: method.ToString(), Model: DebtSimulationService.Simulate(data, DateTime.Today, method, extra)))).ToArray();
                 results.Children.Clear();
                 Table(results, models.Select(x => new
                 {
@@ -67,6 +67,20 @@ public partial class MainWindow
                 }).ToArray(), ("Strategie", "Label"), ("Entschuldung", "End"), ("Laufzeit", "Duration"),
                     ("Zinskosten", "Cost"), ("Gebühren", "Fees"), ("Restschuld", "Debt"),
                     ("Frei werdende Monatsraten", "Released"));
+                var selectedModel = models[1].Model;
+                int horizon = Math.Max(baseline.Months.Count, selectedModel.Months.Count);
+                if (horizon > 0)
+                {
+                    int interval = horizon > 120 ? 12 : horizon > 36 ? 3 : 1;
+                    var indices = Enumerable.Range(0, horizon).Where(i => i % interval == 0 || i == horizon - 1).ToArray();
+                    var start = PaymentCalculationService.Month(DateTime.Today);
+                    static decimal BalanceAt(DebtSimulation model, int index) =>
+                        index < model.Months.Count ? model.Months[index].Debt : model.Remaining;
+                    AddChart(results, "Restschuld mit und ohne Zusatztilgung",
+                        indices.Select(i => start.AddMonths(i).ToString("MM/yy")).ToArray(),
+                        Line("Ohne Zusatztilgung", indices.Select(i => BalanceAt(baseline, i)), ChartRed),
+                        Line($"Mit Zusatztilgung · {strategy}", indices.Select(i => BalanceAt(selectedModel, i)), ChartTeal));
+                }
                 if (baseline.MissingRates)
                     Caption(results, "Zinssätze fehlen. Für diese Forderungen rechnet die Schätzung mit 0 %.");
             }

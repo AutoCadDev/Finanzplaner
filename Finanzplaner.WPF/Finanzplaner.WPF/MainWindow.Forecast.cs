@@ -67,6 +67,11 @@ public partial class MainWindow
             ("Zeitpunkt", "Month"), ("Ereignis", "Event"), ("Monatliche Entlastung", "Relief"));
 
         string[] labels = rows.Select(x => x.Month.ToString("MM/yy")).ToArray();
+        AddChart(panel, "Ausgabenstruktur nach Monaten", labels,
+            StackedColumns("Reguläre Ausgaben", rows.Select(x => x.RecurringExpenses), ChartBlue),
+            StackedColumns("Einmalige Ausgaben", rows.Select(x => x.OneOffExpenses), ChartAmber),
+            StackedColumns("Raten", rows.Select(x => x.PlannedRates + x.PaidRates), ChartTeal),
+            StackedColumns("Sondertilgungen", rows.Select(x => x.PlannedRepayments + x.PaidRepayments), ChartRed));
         AddChart(panel, "Ratenbelastung und frei werdende Raten", labels,
             Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), new SKColor(166, 109, 46)),
             Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), new SKColor(11, 106, 96)));
@@ -164,17 +169,27 @@ public partial class MainWindow
         Name = name, Values = values.Select(x => (double)x).ToArray(), Fill = new SolidColorPaint(color)
     };
 
+    private static readonly SKColor ChartTeal = new(11, 106, 96);
+    private static readonly SKColor ChartBlue = new(49, 104, 170);
+    private static readonly SKColor ChartAmber = new(166, 109, 46);
+    private static readonly SKColor ChartRed = new(166, 48, 62);
+
+    private static ISeries StackedColumns(string name, IEnumerable<decimal> values, SKColor color) =>
+        new StackedColumnSeries<double>
+        {
+            Name = name, Values = values.Select(x => (double)x).ToArray(), Fill = new SolidColorPaint(color)
+        };
+
     private static void AddChart(Panel panel, string title, string[] labels, params ISeries[] series) =>
         AddChart(panel, title, labels, "€", series);
 
-    private static void AddChart(Panel panel, string title, string[] labels, string unit, params ISeries[] series)
+    private static void AddChart(Panel panel, string title, string[] labels, string unit, params ISeries[] series) =>
+        DetailSection(panel, title).Children.Add(FinanceChart(labels, unit, series));
+
+    private static CartesianChart FinanceChart(string[] labels, string unit, params ISeries[] series) => new()
     {
-        var chartPanel = DetailSection(panel, title);
-        chartPanel.Children.Add(new CartesianChart
-        {
-            Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
-            XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
-            YAxes = new[] { new Axis { Labeler = value => $"{value.ToString("N0", German)} {unit}" } }
-        });
-    }
+        Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
+        XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
+        YAxes = new[] { new Axis { Labeler = value => $"{value.ToString("N0", German)} {unit}" } }
+    };
 }

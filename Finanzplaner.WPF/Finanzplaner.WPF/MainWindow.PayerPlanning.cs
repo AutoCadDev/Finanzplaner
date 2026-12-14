@@ -94,6 +94,8 @@ public partial class MainWindow
         var cards = new StackPanel();
         panel.Children.Add(cards);
         var breakdown = DetailSection(panel, "Monatssummen im Detail");
+        var allocationChart = new StackPanel();
+        breakdown.Children.Add(allocationChart);
         var summaryTable = Table(breakdown, Array.Empty<PayerSummary>(), ("Zahlt", "Name"),
             ("Ausgaben", "Expenses"), ("Offene Raten und Tilgungen", "Planned"),
             ("Gebuchte Raten und Tilgungen", "Booked"), ("Gesamt", "Total"));
@@ -111,6 +113,17 @@ public partial class MainWindow
             cards.Children.Clear();
             Cards(cards, payers.Select(p => (p.Label, Money(groups[p.Value].Sum(x => x.Total)),
                 p.Value == Payer.Unassigned ? Orange : Green)).ToArray());
+
+            allocationChart.Children.Clear();
+            if (allocations.Any(x => x.Total > 0))
+            {
+                allocationChart.Children.Add(FinanceChart(payers.Select(p => p.Label).ToArray(), "€",
+                    StackedColumns("Ausgaben", payers.Select(p => groups[p.Value].Sum(x => x.Expenses)), ChartBlue),
+                    StackedColumns("Offene Raten und Tilgungen", payers.Select(p => groups[p.Value].Sum(x => x.Planned)), ChartAmber),
+                    StackedColumns("Gebuchte Raten und Tilgungen", payers.Select(p => groups[p.Value].Sum(x => x.Booked)), ChartTeal)));
+            }
+            else
+                Caption(allocationChart, "Für diesen Monat sind keine Beträge geplant oder gebucht.");
 
             summaryTable.ItemsSource = payers.Select(p => Summarize(p.Label, groups[p.Value]))
                 .Append(Summarize("Haushalt gesamt", allocations)).ToArray();
