@@ -61,8 +61,8 @@ public partial class MainWindow
             ("Gebuchte Raten", "Paid"), ("Gebuchte Sondertilgungen", "PaidSpecial"),
             ("Überschuss", "Surplus"), ("Restschuld", "Debt"), ("Frei werdende Monatsraten", "Relief"));
 
-        SectionTitle(panel, "Finanzielle Meilensteine");
-        Table(panel, milestones.Select(x => new Milestone(x.EndDate!.Value.ToString("MMMM yyyy"),
+        var milestonePanel = DetailSection(panel, "Finanzielle Meilensteine");
+        Table(milestonePanel, milestones.Select(x => new Milestone(x.EndDate!.Value.ToString("MMMM yyyy"),
             $"{x.Obligation.CreditorName} endet", Money(x.Obligation.MonthlyInstallment))).ToArray(),
             ("Zeitpunkt", "Month"), ("Ereignis", "Event"), ("Monatliche Entlastung", "Relief"));
 
@@ -93,23 +93,27 @@ public partial class MainWindow
         int active = data.Obligations.Count(x => x.Status == ObligationStatus.Aktiv &&
             PaymentCalculationService.Remaining(data, x) > 0);
         Cards(panel,
+            ("Verfügbarer Monatsüberschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
             ("Monatliche Einnahmen", Money(month.Income), Green),
             ("Reguläre Monatsausgaben", Money(month.RecurringExpenses), Red),
+            ("Gesamte offene Restschuld", Money(original - paid), Navy));
+        if (nextDue?.Status == "Überfällig")
+            Caption(panel, $"Überfällige Rate · {Date(nextDue.Date)} · {Money(nextDue.Amount)}");
+
+        var debtDetails = DetailSection(panel, "Raten und Tilgungsfortschritt");
+        Cards(debtDetails,
             ("Monatliche Ratenbelastung", Money(month.PlannedRates + month.PaidRates), Orange),
-            ("Verfügbarer Monatsüberschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
-            ("Gesamte offene Restschuld", Money(original - paid), Navy),
             ("Aktive Verpflichtungen", active.ToString(), Navy),
             ("Nächste fällige Rate", nextDue is null ? "–" : $"{Date(nextDue.Date)} · {Money(nextDue.Amount)}",
                 nextDue?.Status == "Überfällig" ? Red : Orange),
             ("Nächste auslaufende Verpflichtung", nextEnd is null ? "–" : $"{nextEnd.Obligation.CreditorName} · {Date(nextEnd.EndDate)}", Navy),
             ("Nächste monatliche Entlastung", nextEnd is null ? "–" : Money(nextEnd.Obligation.MonthlyInstallment), Green));
 
-        Caption(panel, $"Gesamt-Tilgungsfortschritt · {progress:N1} %");
-        panel.Children.Add(new ProgressBar { Height = 14, Value = (double)progress, Foreground = Green });
-        if (nextDue?.Status == "Überfällig")
-            Caption(panel, "Die nächste offene Rate ist überfällig.");
+        Caption(debtDetails, $"Gesamt-Tilgungsfortschritt · {progress:N1} %");
+        debtDetails.Children.Add(new ProgressBar { Height = 14, Value = (double)progress, Foreground = Green });
 
-        AddButton(Actions(panel), "Alle Werte zurücksetzen", () =>
+        var maintenance = DetailSection(panel, "Haushaltswerte zurücksetzen");
+        AddButton(Actions(maintenance), "Alle Werte zurücksetzen", () =>
         {
             if (!Confirm("Möchtest du wirklich alle Einnahmen und Ausgaben auf null setzen?"))
                 return;
@@ -126,9 +130,7 @@ public partial class MainWindow
             Columns("Einnahmen", new[] { month.Income }, new SKColor(11, 106, 96)),
             Columns("Ausgaben", new[] { month.Outflow }, new SKColor(166, 48, 62)));
 
-        var expenseChart = new StackPanel();
-        SectionTitle(expenseChart, "Verteilung der Ausgaben");
-        panel.Children.Add(Surface(expenseChart, new Thickness(16, 4, 16, 14), new Thickness(0, 0, 0, 12)));
+        var expenseChart = DetailSection(panel, "Verteilung der Ausgaben");
         var expenses = data.Expenses.Where(x => x.Amount > 0 && FinancialForecastService.DueIn(x, month.Month))
             .GroupBy(x => x.Category)
             .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).ToList();
@@ -167,14 +169,12 @@ public partial class MainWindow
 
     private static void AddChart(Panel panel, string title, string[] labels, string unit, params ISeries[] series)
     {
-        var chartPanel = new StackPanel();
-        SectionTitle(chartPanel, title);
+        var chartPanel = DetailSection(panel, title);
         chartPanel.Children.Add(new CartesianChart
         {
             Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
             XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
             YAxes = new[] { new Axis { Labeler = value => $"{value.ToString("N0", German)} {unit}" } }
         });
-        panel.Children.Add(Surface(chartPanel, new Thickness(16, 4, 16, 12), new Thickness(0, 5, 0, 12)));
     }
 }

@@ -4,7 +4,7 @@ using System.Windows.Controls;
 
 namespace Finanzplaner_Wpf;
 
-internal sealed class FinanceForm(Panel panel)
+internal sealed class FinanceForm(Panel panel, bool groupFields = false)
 {
     private readonly Dictionary<string, Control> fields = new();
     private readonly HashSet<string> invalidDates = new();
@@ -13,10 +13,22 @@ internal sealed class FinanceForm(Panel panel)
     {
         fields.Add(name, control);
         var label = new Label { Content = name, Target = control, Padding = new Thickness(0, 4, 0, 5), FontWeight = FontWeights.Medium };
-        panel.Children.Add(label);
+        Panel fieldPanel = panel;
+        if (groupFields && panel is Grid grid)
+        {
+            label.Content = new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap };
+            int index = grid.Children.Count;
+            if (index % 2 == 0)
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            fieldPanel = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
+            Grid.SetRow(fieldPanel, index / 2);
+            Grid.SetColumn(fieldPanel, index % 2);
+            grid.Children.Add(fieldPanel);
+        }
+        fieldPanel.Children.Add(label);
         control.MinHeight = Math.Max(38, control.MinHeight);
         control.Margin = new Thickness(0, 0, 0, 10);
-        panel.Children.Add(control);
+        fieldPanel.Children.Add(control);
     }
 
     public void Text(string name, string? value = "", double width = double.NaN) =>

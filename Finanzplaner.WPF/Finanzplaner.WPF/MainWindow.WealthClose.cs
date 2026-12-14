@@ -28,8 +28,8 @@ public partial class MainWindow
             if (grid.SelectedItem is CloseRow row) EditMonthClose(row.Entry.Month);
             else Error("Bitte einen abgeschlossenen Monat auswählen.");
         });
-        SectionTitle(panel, "Jahresübersicht");
-        Table(panel, entries.GroupBy(x => x.Month.Year).Reverse().Select(g =>
+        var years = DetailSection(panel, "Jahresübersicht");
+        Table(years, entries.GroupBy(x => x.Month.Year).Reverse().Select(g =>
         {
             var end = g.Last();
             return new
@@ -43,10 +43,10 @@ public partial class MainWindow
         }).ToArray(), ("Jahr", "Year"), ("Abschlüsse", "Months"), ("Nettovermögen", "Net"),
             ("Restschuld", "Debt"), ("Rücklagen", "Reserve"), ("Sparleistung", "Savings"),
             ("Nettoveränderung", "NetChange"), ("Schuldenabbau", "DebtReduction"), ("Soll/Ist", "Variance"));
-        Caption(panel, "Veränderungen im Jahresvergleich beziehen sich auf den ersten und letzten erfassten Abschluss des jeweiligen Jahres.");
+        Caption(years, "Veränderungen im Jahresvergleich beziehen sich auf den ersten und letzten erfassten Abschluss des jeweiligen Jahres.");
 
-        SectionTitle(panel, "Änderungsverlauf");
-        Table(panel, data.Wealth.Closures.OrderByDescending(x => x.Recorded).Select(x => new
+        var audit = DetailSection(panel, "Änderungsverlauf");
+        Table(audit, data.Wealth.Closures.OrderByDescending(x => x.Recorded).Select(x => new
         {
             Month = x.Month.ToString("MMMM yyyy"), Recorded = x.Recorded.ToString("g"), x.Notes,
             Income = Money(x.ActualIncome), Costs = Money(x.ActualCosts), Saved = Money(x.Savings),

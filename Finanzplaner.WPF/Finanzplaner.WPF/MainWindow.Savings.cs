@@ -81,18 +81,18 @@ public partial class MainWindow
                 ShowSavings();
         }, Red);
 
-        SectionTitle(panel, "Trade Republic");
+        var depot = DetailSection(panel, "Trade Republic · Depotstände");
         var snapshots = data.PortfolioSnapshots.OrderByDescending(x => x.Date).ToArray();
         if (snapshots.FirstOrDefault() is PortfolioSnapshot latest)
         {
-            Caption(panel, $"Zuletzt erfasster Depotstand vom {Date(latest.Date)}");
-            Cards(panel, ("Wertpapiere", Money(latest.Securities), Navy),
+            Caption(depot, $"Zuletzt erfasster Depotstand vom {Date(latest.Date)}");
+            Cards(depot, ("Wertpapiere", Money(latest.Securities), Navy),
                 ("Verrechnungsguthaben", Money(latest.Cash), Navy), ("Depot gesamt", Money(latest.Total), Green));
         }
 
-        Caption(panel, "Trage Wertpapierwert und verfügbares Guthaben getrennt ein. Depotstände und Sparziele werden separat ausgewiesen.");
-        var depotActions = Actions(panel);
-        var portfolio = Table(panel, snapshots.Select(x => new SnapshotRow(x, Date(x.Date), Money(x.Securities),
+        Caption(depot, "Trage Wertpapierwert und verfügbares Guthaben getrennt ein. Depotstände und Sparziele werden separat ausgewiesen.");
+        var depotActions = Actions(depot);
+        var portfolio = Table(depot, snapshots.Select(x => new SnapshotRow(x, Date(x.Date), Money(x.Securities),
             Money(x.Cash), Money(x.Total))).ToArray(),
             ("Stichtag", "Date"), ("Wertpapiere", "Securities"), ("Verrechnungsguthaben", "Cash"), ("Gesamtwert", "Total"));
 
@@ -115,7 +115,7 @@ public partial class MainWindow
         if (snapshots.Length >= 2)
         {
             var ordered = snapshots.Reverse().ToArray();
-            AddChart(panel, "Verlauf der erfassten Depotstände", ordered.Select(x => Date(x.Date)).ToArray(),
+            AddChart(depot, "Verlauf der erfassten Depotstände", ordered.Select(x => Date(x.Date)).ToArray(),
                 Line("Depot gesamt", ordered.Select(x => x.Total), new SKColor(11, 106, 96)));
         }
     }

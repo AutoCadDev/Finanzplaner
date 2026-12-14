@@ -48,7 +48,8 @@ public partial class MainWindow
             ("Bereits getilgt", Money(data.Obligations.Sum(x => PaymentCalculationService.TotalPaid(data, x))), Green));
 
         var buttons = Actions(panel);
-        AddButton(buttons, "Schuldenstrategie und Fristen", ShowDebtStrategy);
+        var more = Actions(DetailSection(panel, "Weitere Aktionen und Schuldenstrategie"));
+        AddButton(more, "Schuldenstrategie und Fristen", ShowDebtStrategy);
         var table = Table(panel, rows, ("Gläubiger", "Item.CreditorName"), ("Aktenzeichen", "Item.ReferenceNumber"),
             ("Beschreibung", "Item.Description"), ("Zahlt", "PayerName"), ("Gesamtbetrag", "Original"), ("Getilgt", "Paid"),
             ("Restschuld", "Remaining"), ("Monatliche Rate", "Rate"), ("Zahlungsbeginn", "Start"),
@@ -75,7 +76,7 @@ public partial class MainWindow
         AddButton(buttons, "+ Zahlungsverpflichtung hinzufügen", () => EditObligation(null), Green);
         AddButton(buttons, "Bearbeiten", () => WithSelection(EditObligation));
         AddButton(buttons, "Zahlung erfassen", () => WithSelection(x => EditPayment(x, PaymentType.ReguläreRate)));
-        AddButton(buttons, "Rate als bezahlt erfassen", () => WithSelection(x =>
+        AddButton(more, "Rate als bezahlt erfassen", () => WithSelection(x =>
         {
             var next = projections.First(p => p.Obligation.Id == x.Id).Rates.FirstOrDefault();
             if (next is null)
@@ -83,10 +84,10 @@ public partial class MainWindow
             else
                 EditPayment(x, PaymentType.ReguläreRate, suggestedAmount: next.Amount);
         }));
-        AddButton(buttons, "Sondertilgung erfassen", () => WithSelection(x => EditPayment(x, PaymentType.Sondertilgung)));
+        AddButton(more, "Sondertilgung erfassen", () => WithSelection(x => EditPayment(x, PaymentType.Sondertilgung)));
         AddButton(buttons, "Zahlungsplan und Details", () => WithSelection(ShowObligationDetail));
-        AddButton(buttons, "Als erledigt markieren", () => WithSelection(MarkCompleted));
-        AddButton(buttons, "Pausieren / fortsetzen", () => WithSelection(x =>
+        AddButton(more, "Als erledigt markieren", () => WithSelection(MarkCompleted));
+        AddButton(more, "Pausieren / fortsetzen", () => WithSelection(x =>
         {
             if (x.Status is ObligationStatus.Archiviert or ObligationStatus.Erledigt ||
                 PaymentCalculationService.Remaining(data, x) == 0)
@@ -97,12 +98,12 @@ public partial class MainWindow
 
             SetStatus(x, x.Status == ObligationStatus.Pausiert ? ObligationStatus.Aktiv : ObligationStatus.Pausiert);
         }));
-        AddButton(buttons, "Archivieren", () => WithSelection(x =>
+        AddButton(more, "Archivieren", () => WithSelection(x =>
         {
             if (Confirm($"„{x.CreditorName}“ archivieren? Offene Restschulden bleiben sichtbar, die Ratenplanung endet."))
                 SetStatus(x, ObligationStatus.Archiviert);
         }));
-        AddButton(buttons, "Löschen", () => WithSelection(x =>
+        AddButton(more, "Löschen", () => WithSelection(x =>
         {
             bool linked = data.Expenses.Any(e => e.LinkedObligationId == x.Id);
             string message = $"„{x.CreditorName}“ mit allen Buchungen und geplanten Sondertilgungen löschen?";

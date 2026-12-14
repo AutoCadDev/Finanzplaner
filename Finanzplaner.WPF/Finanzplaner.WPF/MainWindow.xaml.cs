@@ -125,7 +125,7 @@ public partial class MainWindow : Window
         var header = new StackPanel();
         header.Children.Add(new TextBlock
         {
-            Text = title, FontSize = 31, FontWeight = FontWeights.SemiBold,
+            Text = title, FontSize = 27, FontWeight = FontWeights.SemiBold,
             Foreground = Navy, TextWrapping = TextWrapping.Wrap
         });
         if (description is not null)
@@ -136,11 +136,11 @@ public partial class MainWindow : Window
         {
             Background = ThemeBrush("SurfaceBrush"), BorderBrush = ThemeBrush("StrokeBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(30, 21, 30, 15), Child = header
+            Padding = new Thickness(24, 14, 24, 10), Child = header
         };
         DockPanel.SetDock(headerCard, Dock.Top);
         layout.Children.Add(headerCard);
-        var panel = new StackPanel { Margin = new Thickness(30, 21, 30, 26) };
+        var panel = new StackPanel { Margin = new Thickness(24, 14, 24, 22) };
         layout.Children.Add(new ScrollViewer
         {
             Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -153,7 +153,7 @@ public partial class MainWindow : Window
 
     private static WrapPanel Actions(Panel parent)
     {
-        var row = new WrapPanel { Margin = new Thickness(0, 9, 0, 7) };
+        var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 4) };
         parent.Children.Add(row);
         return row;
     }
@@ -191,7 +191,7 @@ public partial class MainWindow : Window
         var row = new UniformGrid { Columns = 1, Margin = new Thickness(0, 0, -10, 4) };
         row.SizeChanged += (_, e) =>
         {
-            int columns = Math.Clamp((int)(e.NewSize.Width / 212), 1, Math.Min(values.Length, 4));
+            int columns = Math.Clamp((int)(e.NewSize.Width / 192), 1, Math.Min(values.Length, 4));
             if (columns != row.Columns)
                 row.Columns = columns;
         };
@@ -201,7 +201,7 @@ public partial class MainWindow : Window
             card.Children.Add(new Border
             {
                 Background = value.Color, Height = 3, Width = 24, CornerRadius = new CornerRadius(2),
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10)
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6)
             });
             card.Children.Add(new TextBlock
             {
@@ -210,12 +210,24 @@ public partial class MainWindow : Window
             });
             card.Children.Add(new TextBlock
             {
-                Text = value.Value, FontSize = 23, FontWeight = FontWeights.SemiBold,
+                Text = value.Value, FontSize = 21, FontWeight = FontWeights.SemiBold,
                 Foreground = Navy, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0)
             });
-            row.Children.Add(Surface(card, new Thickness(16, 13, 16, 14), new Thickness(0, 0, 10, 10)));
+            row.Children.Add(Surface(card, new Thickness(13, 9, 13, 10), new Thickness(0, 0, 10, 10)));
         }
         panel.Children.Add(row);
+    }
+
+    private static StackPanel DetailSection(Panel panel, string title)
+    {
+        var content = new StackPanel { Margin = new Thickness(0, 7, 0, 0) };
+        var section = new Expander
+        {
+            Header = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Foreground = Navy },
+            Content = content
+        };
+        panel.Children.Add(Surface(section, new Thickness(12, 8, 12, 8), new Thickness(0, 5, 0, 6)));
+        return content;
     }
 
     private static void Caption(Panel panel, string text) => panel.Children.Add(new TextBlock
@@ -271,12 +283,16 @@ public partial class MainWindow : Window
     {
         var panel = OpenPage("Einnahmen", "Trage hier deine monatlichen Einnahmen ein.");
         Cards(panel, ("Monatliche Gesamteinnahmen", Money(data.Income.Values.Sum()), Green));
-        var incomeForm = new StackPanel { MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
+        var incomeForm = new StackPanel();
         SectionTitle(incomeForm, "Einnahmequellen");
-        var form = new FinanceForm(incomeForm);
+        var fields = new Grid();
+        fields.ColumnDefinitions.Add(new ColumnDefinition());
+        fields.ColumnDefinitions.Add(new ColumnDefinition());
+        incomeForm.Children.Add(fields);
+        var form = new FinanceForm(fields, groupFields: true);
         var names = IncomeNames.Union(data.Income.Keys).ToArray();
         foreach (string name in names)
-            form.Text(name, data.Income.GetValueOrDefault(name).ToString("N2"), 340);
+            form.Text(name, data.Income.GetValueOrDefault(name).ToString("N2"));
 
         panel.Children.Add(Surface(incomeForm, new Thickness(20), new Thickness(0, 4, 0, 10)));
         AddButton(Actions(incomeForm), "Einnahmen speichern", () =>

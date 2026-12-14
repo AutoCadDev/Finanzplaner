@@ -17,8 +17,8 @@
 
         <Border Background="#142337">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="MainNavigation" Margin="15,28,15,20">
-                    <Grid Margin="7,0,0,30">
+                <StackPanel x:Name="MainNavigation" Margin="13,19,13,16">
+                    <Grid Margin="7,0,0,15">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="37"/>
                             <ColumnDefinition Width="*"/>
@@ -32,6 +32,7 @@
                                    Foreground="White" Margin="7,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
 
+                    <TextBlock Style="{StaticResource NavigationHeading}" Text="Haushalt"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Dashboard"
                                  Tag="&#xE80F;" Click="DashboardButton_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Einnahmen"
@@ -44,25 +45,26 @@
                                  Tag="&#xE716;" Click="PayerPlanning_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzprognose"
                                  Tag="&#xE9D9;" Click="Forecast_Click"/>
-                    <RadioButton Style="{StaticResource NavigationButton}" Content="Sparübersicht"
-                                 Tag="&#xE825;" Click="Savings_Click"/>
+                    <TextBlock Style="{StaticResource NavigationHeading}" Text="Vermögen"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzübersicht"
                                  Tag="&#xE9D9;" Click="WealthDashboard_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Vermögensübersicht"
                                  Tag="&#xE8D7;" Click="WealthAccounts_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Notgroschen und Rücklagen"
                                  Tag="&#xE7BA;" Click="Reserve_Click"/>
-                    <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzautomatisierung"
-                                 Tag="&#xE713;" Click="Automation_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Sparübersicht"
+                                 Tag="&#xE825;" Click="Savings_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Sparpläne und Investitionen"
                                  Tag="&#xE9D9;" Click="Investments_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Vermögensprognose"
                                  Tag="&#xE9D9;" Click="WealthProjection_Click"/>
-                    <RadioButton Style="{StaticResource NavigationButton}" Content="Monatsabschluss"
-                                 Tag="&#xE787;" Click="MonthlyClose_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Vermögensmeilensteine"
                                  Tag="&#xE7C1;" Click="Milestones_Click"/>
-                    <Border Background="#34495F" Height="1" Margin="10,14,10,14"/>
+                    <TextBlock Style="{StaticResource NavigationHeading}" Text="Verwaltung"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Finanzautomatisierung"
+                                 Tag="&#xE713;" Click="Automation_Click"/>
+                    <RadioButton Style="{StaticResource NavigationButton}" Content="Monatsabschluss"
+                                 Tag="&#xE787;" Click="MonthlyClose_Click"/>
                     <RadioButton Style="{StaticResource NavigationButton}" Content="Einstellungen"
                                  Tag="&#xE713;" Click="Settings_Click"/>
                 </StackPanel>

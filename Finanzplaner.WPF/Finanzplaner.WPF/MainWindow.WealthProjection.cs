@@ -15,24 +15,28 @@ public partial class MainWindow
         var context = WealthContext(today);
         var saved = data.Wealth.Strategy;
         var scenarios = data.Wealth.Scenarios;
-        var form = new FinanceForm(panel);
+        var fields = new Grid();
+        fields.ColumnDefinitions.Add(new ColumnDefinition());
+        fields.ColumnDefinitions.Add(new ColumnDefinition());
+        panel.Children.Add(Surface(fields, new Thickness(13), new Thickness(0, 0, 0, 6)));
+        var form = new FinanceForm(fields, groupFields: true);
         var horizons = new[] { 1, 5, 10, 15, 20, 25, 30 }.Select(x => new Choice<int>(x * 12, $"{x} Jahre"))
             .Append(new(0, "Individueller Zeitraum")).ToArray();
         int months = saved?.Months ?? 120;
         form.Choice("Zeitraum", horizons, horizons.FirstOrDefault(x => x.Value == months) ?? horizons[^1], displayMember: "Label");
-        form.Text("Individuelle Laufzeit (Monate)", months.ToString(), 225);
-        form.Text("Startkapital", (saved?.Capital ?? context.Position.Assets).ToString("0.##"), 225);
-        form.Text("Monatliche Sparrate", (saved?.Monthly ?? 0).ToString("0.##"), 225);
-        form.Text("Jährliche Sparratenerhöhung (%)", (saved?.Increase ?? 0).ToString("0.##"), 225);
-        form.Text("Einmalzahlung zum Start", (saved?.OneTime ?? 0).ToString("0.##"), 225);
-        form.Multiline("Weitere Einzahlungen (Monat:Betrag, je Zeile)", string.Join("\n",
+        form.Text("Individuelle Laufzeit (Monate)", months.ToString());
+        form.Text("Startkapital", (saved?.Capital ?? context.Position.Assets).ToString("0.##"));
+        form.Text("Monatliche Sparrate", (saved?.Monthly ?? 0).ToString("0.##"));
+        form.Text("Jährliche Sparratenerhöhung (%)", (saved?.Increase ?? 0).ToString("0.##"));
+        form.Text("Einmalzahlung zum Start", (saved?.OneTime ?? 0).ToString("0.##"));
+        form.Multiline("Einzahlungen (Monat:Betrag je Zeile)", string.Join("\n",
             (saved?.AdditionalDeposits ?? Array.Empty<ProjectionDeposit>()).Select(x => $"{x.Month}:{x.Amount:0.##}")));
-        form.Text("Kosten pro Jahr (%)", (saved?.Cost ?? 0).ToString("0.##"), 225);
-        form.Text("Inflation pro Jahr (%)", (saved?.Inflation ?? 2).ToString("0.##"), 225);
-        form.Text("Konservativ (%)", scenarios.Conservative.ToString("0.##"), 225);
-        form.Text("Mittel (%)", scenarios.Medium.ToString("0.##"), 225);
-        form.Text("Optimistisch (%)", scenarios.Optimistic.ToString("0.##"), 225);
-        form.Check("Frei werdende Raten ab dem Folgemonat weitersparen", saved?.ReinvestReleased ?? true);
+        form.Text("Kosten pro Jahr (%)", (saved?.Cost ?? 0).ToString("0.##"));
+        form.Text("Inflation pro Jahr (%)", (saved?.Inflation ?? 2).ToString("0.##"));
+        form.Text("Konservativ (%)", scenarios.Conservative.ToString("0.##"));
+        form.Text("Mittel (%)", scenarios.Medium.ToString("0.##"));
+        form.Text("Optimistisch (%)", scenarios.Optimistic.ToString("0.##"));
+        form.Check("Freie Raten weitersparen", saved?.ReinvestReleased ?? true);
 
         var actions = Actions(panel);
         var results = new StackPanel();
@@ -53,8 +57,8 @@ public partial class MainWindow
                 var input = new ProjectionInput(form.Amount("Startkapital"), form.Amount("Monatliche Sparrate"),
                     Signed(form, "Jährliche Sparratenerhöhung (%)", -99, 30), duration,
                     form.Amount("Einmalzahlung zum Start"), fee, Signed(form, "Inflation pro Jahr (%)", -20, 50),
-                    form.Checked("Frei werdende Raten ab dem Folgemonat weitersparen"),
-                    ReadProjectionDeposits(form.Value("Weitere Einzahlungen (Monat:Betrag, je Zeile)"), duration));
+                    form.Checked("Freie Raten weitersparen"),
+                    ReadProjectionDeposits(form.Value("Einzahlungen (Monat:Betrag je Zeile)"), duration));
                 RenderProjection(results, input, rates, today, context.Debts, context.Position.Debt);
                 prepared = input;
                 preparedRates = rates;

@@ -83,11 +83,11 @@ public partial class MainWindow
             }
             ShowPreview();
 
-            SectionTitle(result, "Bestätigte Bankaufträge zum Einrichten oder Anpassen");
             var saved = WealthAllocationService.ActiveApprovals(data.Wealth, selected.Value.Month).ToArray();
             if (saved.Where(x => x.Recurring).SelectMany(x => x.Lines).Sum(x => x.Amount) > Math.Max(0, selected.Value.Surplus))
                 Caption(result, "Die bestätigten monatlichen Beträge überschreiten den aktuellen Haushaltsüberschuss. Prüfe die bestehenden Aufträge.");
-            Table(result, saved.SelectMany(x => x.Lines.Select(line => new
+            var confirmed = DetailSection(result, $"Bestätigte Bankaufträge ({saved.Length})");
+            Table(confirmed, saved.SelectMany(x => x.Lines.Select(line => new
             {
                 x.SourceName, line.Name, Timing = x.Recurring ? "Monatlich" : "Einmalig", Amount = Money(line.Amount)
             })).ToArray(), ("Quelle", "SourceName"), ("Auftrag", "Name"), ("Rhythmus", "Timing"), ("Betrag", "Amount"));
@@ -95,7 +95,7 @@ public partial class MainWindow
             {
                 var options = saved.Select(x => new Choice<Guid>(x.Id, x.SourceName)).ToArray();
                 var picker = new ComboBox { ItemsSource = options, DisplayMemberPath = "Label", SelectedIndex = 0 };
-                var bar = Actions(result);
+                var bar = Actions(confirmed);
                 bar.Children.Add(picker);
                 AddButton(bar, "Bestätigung zurücknehmen", () =>
                 {
@@ -116,9 +116,9 @@ public partial class MainWindow
         sourcePicker.SelectionChanged += (_, _) => RefreshDraft();
         LoadSources();
 
-        SectionTitle(panel, "Verteilungsregeln");
-        var rules = Actions(panel);
-        var grid = Table(panel, data.Wealth.Rules.OrderBy(x => x.Priority).Select(x => new RuleRow(x,
+        var ruleSection = DetailSection(panel, $"Verteilungsregeln ({data.Wealth.Rules.Count})");
+        var rules = Actions(ruleSection);
+        var grid = Table(ruleSection, data.Wealth.Rules.OrderBy(x => x.Priority).Select(x => new RuleRow(x,
             x.Kind == AllocationKind.Prozent ? $"{x.Amount:N2} %" : Money(x.Amount),
             x.Enabled ? "Aktiv" : "Inaktiv", x.Phase?.ToString() ?? "Alle")).ToArray(), ("Regel", "Rule.Name"), ("Ziel", "Rule.Target"), ("Betrag", "Amount"),
             ("Priorität", "Rule.Priority"), ("Phase", "Phase"), ("Status", "State"));

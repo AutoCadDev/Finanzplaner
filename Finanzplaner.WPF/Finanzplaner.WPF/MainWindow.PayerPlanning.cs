@@ -93,8 +93,8 @@ public partial class MainWindow
 
         var cards = new StackPanel();
         panel.Children.Add(cards);
-        SectionTitle(panel, "Zahlungsplanung im gewählten Monat");
-        var summaryTable = Table(panel, Array.Empty<PayerSummary>(), ("Zahlt", "Name"),
+        var breakdown = DetailSection(panel, "Monatssummen im Detail");
+        var summaryTable = Table(breakdown, Array.Empty<PayerSummary>(), ("Zahlt", "Name"),
             ("Ausgaben", "Expenses"), ("Offene Raten und Tilgungen", "Planned"),
             ("Gebuchte Raten und Tilgungen", "Booked"), ("Gesamt", "Total"));
 
@@ -118,7 +118,7 @@ public partial class MainWindow
 
         RefreshSummary();
 
-        Caption(panel, "Gebuchte Raten werden der aktuellen Zuordnung der Verpflichtung zugerechnet.");
+        Caption(breakdown, "Gebuchte Raten werden der aktuellen Zuordnung der Verpflichtung zugerechnet.");
         SectionTitle(panel, "Ausgaben und Verpflichtungen zuordnen");
         Caption(panel, "Wählt unter „Zahlt“, wer den Posten übernimmt. Die Auswahl wird direkt gespeichert. " +
             "Bei verknüpften Ausgaben erfolgt die Zuordnung über die Verpflichtung.");

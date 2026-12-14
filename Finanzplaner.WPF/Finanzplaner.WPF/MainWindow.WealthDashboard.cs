@@ -37,22 +37,25 @@ public partial class MainWindow
         var open = debts.Where(x => PaymentCalculationService.Remaining(data, x.Obligation) > 0).ToArray();
         string debtEnd = open.Length == 0 ? "Schuldenfrei" :
             open.All(x => x.EndDate.HasValue) ? Date(open.Max(x => x.EndDate)) : "Offen";
-        Cards(panel, ("Nettoeinnahmen", Money(income), Green), ("Fällige Gesamtausgaben", Money(month.Outflow), Navy),
-            ("Verfügbarer Überschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
-            ("Monatliche Tilgung", Money(month.PlannedRates + month.PaidRates + month.PlannedRepayments + month.PaidRepayments), Navy),
-            ("Offene Restschulden", Money(position.Debt), Red), ("Liquides Vermögen", Money(position.Cash), Green),
-            ("Investiertes Vermögen", Money(position.Invested), Navy), ("Nettovermögen", Money(position.Net), position.Net < 0 ? Red : Green),
-            ("Sparquote · letzter Abschluss", lastClose is null ? "–" : $"{WealthCalculationService.SavingsRate(lastClose.Savings, lastClose.ActualIncome):N1} %", Green),
-            ("Vermögensaufbau · letzter Abschluss", lastClose is null ? "–" : Money(lastClose.Savings), Green),
-            ("Entschuldung · Schätzung", debtEnd, Navy),
+        Cards(panel, ("Verfügbarer Überschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
+            ("Nettovermögen", Money(position.Net), position.Net < 0 ? Red : Green),
+            ("Offene Restschulden", Money(position.Debt), Red),
             ("Notgroschen", target <= 0 ? "Ziel fehlt" : $"{Math.Min(1, position.Reserve / target):P0}", Green));
 
-        Caption(panel, "Nettovermögen = Kontostände abzüglich Restschulden. Die Sparquote verwendet die Netto-Sparleistung und das Nettoeinkommen des letzten Abschlusses.");
         int phase = data.Wealth.Stability.OverridePhase ?? suggestion;
         SectionTitle(panel, $"Phase {phase} · {WealthCalculationService.PhaseName(phase)}");
         Caption(panel, $"Vorgeschlagen aus Haushaltsdaten: Phase {suggestion} · {WealthCalculationService.PhaseName(suggestion)}.");
         var actions = Actions(panel);
         AddButton(actions, "Phasen und Schwellenwerte", EditStability);
+
+        var details = DetailSection(panel, "Weitere Finanzkennzahlen");
+        Cards(details, ("Nettoeinnahmen", Money(income), Green), ("Fällige Gesamtausgaben", Money(month.Outflow), Navy),
+            ("Monatliche Tilgung", Money(month.PlannedRates + month.PaidRates + month.PlannedRepayments + month.PaidRepayments), Navy),
+            ("Liquides Vermögen", Money(position.Cash), Green), ("Investiertes Vermögen", Money(position.Invested), Navy),
+            ("Sparquote · letzter Abschluss", lastClose is null ? "–" : $"{WealthCalculationService.SavingsRate(lastClose.Savings, lastClose.ActualIncome):N1} %", Green),
+            ("Vermögensaufbau · letzter Abschluss", lastClose is null ? "–" : Money(lastClose.Savings), Green),
+            ("Entschuldung · Schätzung", debtEnd, Navy));
+        Caption(details, "Nettovermögen = Kontostände abzüglich Restschulden. Die Sparquote verwendet die Netto-Sparleistung und das Nettoeinkommen des letzten Abschlusses.");
 
         string[] labels = { today.ToString("MMMM yyyy") };
         AddChart(panel, "Einnahmen und fällige Ausgaben", labels,
