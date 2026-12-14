@@ -69,8 +69,9 @@ public partial class MainWindow
         AddChart(panel, "Einnahmen und fällige Ausgaben", labels,
             Columns("Einnahmen", new[] { income }, ChartTeal),
             Columns("Ausgaben", new[] { month.Outflow }, ChartRed));
-        AddVisibleChart(panel, "Wo das Vermögen liegt", new[] { "Liquide", "Investiert", "Sonstiges" },
-            Columns("Vermögen", new[] { position.Cash, position.Invested, position.Other }, ChartBlue));
+        AddDonut(panel, "Wo das Vermögen liegt", new[] { ("Liquide Mittel", position.Cash),
+            ("Investiertes Vermögen", position.Invested), ("Sonstige Werte", position.Other) },
+            "Erfasste Konten und Anlagen erscheinen hier.");
         if (closures.Length == 0)
         {
             Caption(panel, "Vermögensverlauf, Sparquote und Soll/Ist werden aus Monatsabschlüssen aufgebaut.");

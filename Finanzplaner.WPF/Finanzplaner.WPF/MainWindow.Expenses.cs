@@ -64,18 +64,8 @@ public partial class MainWindow
         PageTabs(panel, ("Überblick", overview), ("Ausgabenliste", entries)).SelectedIndex = showEntries ? 1 : 0;
         var categories = due.Where(x => x.Amount > 0).GroupBy(x => x.Category)
             .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).OrderByDescending(x => x.Amount).ToArray();
-        var chart = VisibleChartSection(overview, "Wofür ihr diesen Monat Geld ausgebt");
-        if (categories.Length == 0)
-            Caption(chart, "Für diesen Monat sind noch keine Ausgaben fällig.");
-        else
-        {
-            var top = categories.Take(5).ToList();
-            if (categories.Length > 5)
-                top.Add(("Weitere Kategorien", categories.Skip(5).Sum(x => x.Amount)));
-
-            chart.Children.Add(FinanceChart(top.Select(x => x.Name).ToArray(), "€",
-                Columns("Fällige Ausgaben", top.Select(x => x.Amount), ChartAmber)));
-        }
+        AddDonut(overview, "Wofür ihr diesen Monat Geld ausgebt", categories,
+            "Für diesen Monat sind noch keine Ausgaben fällig.");
 
         Caption(overview, $"Monatsdurchschnitt · {Money(data.Expenses.Sum(FinancialForecastService.MonthlyAverage))}");
         Caption(entries, "Mit Verpflichtungen verknüpfte Raten laufen über die Zahlungsverpflichtungen.");

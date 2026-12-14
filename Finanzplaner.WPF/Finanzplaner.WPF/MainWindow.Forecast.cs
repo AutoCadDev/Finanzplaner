@@ -52,6 +52,30 @@ public partial class MainWindow
         if (incomplete)
             Caption(panel, "Für offene pausierte oder archivierte Verpflichtungen wird kein Tilgungsende prognostiziert.");
 
+        var liquidAccounts = data.Wealth.Accounts.Where(x => x.Active && WealthCalculationService.Liquid(x)).ToArray();
+        var liquidity = VisibleChartSection(panel, "Liquidität und monatlicher Cashflow");
+        if (liquidAccounts.Length == 0)
+            Caption(liquidity, "Sobald ein liquides Konto erfasst ist, erscheint der voraussichtliche Kontostand.");
+        var timeline = rows.Skip(liquidAccounts.Length > 0 ? 1 : 0).ToArray();
+        var timelineLabels = timeline.Select(x => x.Month.ToString("MM/yy")).ToArray();
+        var cashflow = StackedColumns("Monatsüberschuss", timeline.Select(x => Math.Max(0, x.Surplus)), ChartTeal);
+        var shortfall = StackedColumns("Unterdeckung", timeline.Select(x => Math.Min(0, x.Surplus)), ChartRed);
+        if (liquidAccounts.Length > 0 && timeline.Length > 0)
+        {
+            decimal balance = liquidAccounts.Sum(x => x.BalanceOn(DateTime.Today));
+            var balances = timeline.Select(x =>
+            {
+                balance += x.Surplus;
+                return balance;
+            }).ToArray();
+            var cashflowChart = FinanceChart(timelineLabels, "€", cashflow, shortfall,
+                Line("Voraussichtlicher Endbestand", balances, ChartAmber));
+            liquidity.Children.Add(cashflowChart);
+            Caption(liquidity, "Ausgehend vom erfassten liquiden Bestand und den Überschüssen ab dem nächsten vollen Monat.");
+        }
+        else
+            liquidity.Children.Add(FinanceChart(timelineLabels, "€", cashflow, shortfall));
+
         string[] labels = rows.Select(x => x.Month.ToString("MM/yy")).ToArray();
         AddVisibleChart(panel, "Ausgabenstruktur nach Monaten", labels,
             StackedColumns("Reguläre Ausgaben", rows.Select(x => x.RecurringExpenses), ChartBlue),
@@ -118,9 +142,20 @@ public partial class MainWindow
             Caption(tasks, "Aktuell sind keine offenen Raten eingeplant.");
         panel.Children.Add(Surface(tasks, new Thickness(14, 0, 14, 6), new Thickness(0, 0, 0, 8)));
 
-        AddVisibleChart(panel, "Haushalt im aktuellen Monat", new[] { "Einnahmen", "Fällige Ausgaben" },
-            Columns("Einnahmen", new decimal[] { month.Income, 0 }, ChartTeal),
-            Columns("Ausgaben und Tilgung", new decimal[] { 0, month.Outflow }, ChartAmber));
+        ChartPair(panel, out var budget, out var composition);
+        AddGauge(budget, "Budgetauslastung", month.Income > 0 ? month.Outflow / month.Income : null,
+            month.Income > 0 ? $"{Money(month.Outflow)} fällig von {Money(month.Income)} Einnahmen."
+                : "Für die Auslastung fehlen erfasste Einnahmen.", month.Outflow > month.Income ? Red : Green);
+        var expenses = data.Expenses.Where(x => x.Amount > 0 && FinancialForecastService.DueIn(x, month.Month))
+            .GroupBy(x => x.Category)
+            .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).ToList();
+        if (month.PlannedRates + month.PaidRates > 0)
+            expenses.Add(("Ratenzahlungen", month.PlannedRates + month.PaidRates));
+        if (month.PlannedRepayments + month.PaidRepayments > 0)
+            expenses.Add(("Sondertilgungen", month.PlannedRepayments + month.PaidRepayments));
+
+        AddDonut(composition, "Verteilung der Ausgaben", expenses,
+            "Für diesen Monat sind keine Ausgaben erfasst.");
 
         var debtDetails = DetailSection(panel, "Raten und Tilgungsfortschritt");
         Cards(debtDetails,
@@ -150,26 +185,6 @@ public partial class MainWindow
                 ShowDashboard();
         }, Red);
 
-        var expenseChart = DetailSection(panel, "Verteilung der Ausgaben");
-        var expenses = data.Expenses.Where(x => x.Amount > 0 && FinancialForecastService.DueIn(x, month.Month))
-            .GroupBy(x => x.Category)
-            .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).ToList();
-        if (month.PlannedRates + month.PaidRates > 0)
-            expenses.Add(("Ratenzahlungen", month.PlannedRates + month.PaidRates));
-        if (month.PlannedRepayments + month.PaidRepayments > 0)
-            expenses.Add(("Sondertilgungen", month.PlannedRepayments + month.PaidRepayments));
-
-        if (expenses.Count > 0)
-            expenseChart.Children.Add(new PieChart
-            {
-                Height = 325, LegendPosition = LegendPosition.Bottom, LegendTextPaint = ChartText(),
-                Series = expenses.Select(x => new PieSeries<double>
-                {
-                    Name = x.Name, Values = new[] { (double)x.Amount }
-                }).ToArray()
-            });
-        else
-            Caption(expenseChart, "Für diesen Monat sind keine Ausgaben erfasst.");
     }
 
     private static ISeries Line(string name, IEnumerable<decimal> values, SKColor color) => new LineSeries<double>

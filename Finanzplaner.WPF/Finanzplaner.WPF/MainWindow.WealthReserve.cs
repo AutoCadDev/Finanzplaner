@@ -17,14 +17,13 @@ public partial class MainWindow
         var accounts = data.Wealth.Accounts.Where(x => x.Active && x.EmergencyReserve && WealthCalculationService.Liquid(x)).ToArray();
         decimal monthly = accounts.Sum(x => x.MonthlyDeposit);
         DateTime? expected = target > 0 ? CompoundGrowthService.ReachDate(cash, target, monthly, 0, today) : null;
-        Cards(panel, ("Rücklagenbestand", Money(cash), Green), ("Zielbetrag", Money(target), Navy),
-            ("Fehlender Betrag", Money(Math.Max(0, target - cash)), Orange), ("Monatliche Einzahlung", Money(monthly), Navy),
-            ("Abgesicherte Monate", essentials > 0 ? (cash / essentials).ToString("N1") : "–", Navy),
-            ("Erreichung · Schätzung", Date(expected), Green));
-        var progress = new ProgressBar { Height = 14, Foreground = Green,
-            Value = target > 0 ? (double)Math.Min(100, cash / target * 100) : 0,
-            ToolTip = "Zugeordnetes Guthaben geteilt durch Zielbetrag" };
-        panel.Children.Add(progress);
+        ChartPair(panel, out var coverage, out var plan);
+        AddGauge(coverage, "Notgroschen · Ziel erreicht", target > 0 ? cash / target : null,
+            target > 0 ? $"{Money(cash)} von {Money(target)}" : "Lege zuerst einen Zielbetrag fest.", Green);
+        var focus = FocusCard(plan, "Bis zum Rücklagenziel", target > 0 ? Money(Math.Max(0, target - cash)) : "–", Navy);
+        Caption(focus, $"Monatliche Einzahlung · {Money(monthly)}");
+        Caption(focus, $"Abgesicherte Monate · {(essentials > 0 ? (cash / essentials).ToString("N1") : "–")}");
+        Caption(focus, $"Voraussichtlich erreicht · {Date(expected)}");
         var buttons = Actions(panel);
         AddButton(buttons, "Zielstufe einstellen", EditReserve);
         AddButton(buttons, "Notwendige Ausgaben auswählen", SelectNecessaryExpenses);
