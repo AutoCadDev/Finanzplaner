@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.37516.0 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Finanzplaner", "Finanzplaner\Finanzplaner.csproj", "{EB42AC2A-8263-4E39-A3E5-DAD3410D7418}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Finanzplaner", "Finanzplaner.WPF\Finanzplaner.WPF\Finanzplaner.csproj", "{EB42AC2A-8263-4E39-A3E5-DAD3410D7418}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

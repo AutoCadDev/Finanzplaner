@@ -4,7 +4,7 @@
 
 1. Den Branch `feature/vermoegensaufbau-finanzautomatisierung` auschecken oder die ZIP-Datei entpacken.
 2. In Visual Studio mit .NET 8 und der Workload **.NET-Desktopentwicklung** die Datei
-   `Finanzplaner.WPF/Finanzplaner.WPF/Finanzplaner.csproj` öffnen und **F5** drücken.
+   `Finanzplaner.sln` im Hauptordner öffnen und **F5** drücken.
 3. Bestehende Haushaltsdaten werden aus dem bisherigen lokalen Speicher geladen.
 
 Alternativ in PowerShell im Projektordner:
