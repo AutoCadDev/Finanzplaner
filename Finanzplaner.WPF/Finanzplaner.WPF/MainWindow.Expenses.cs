@@ -48,22 +48,44 @@ public partial class MainWindow
         window.ShowDialog();
     }
 
-    private void ShowExpenses()
-    {
-        var panel = OpenPage("Ausgaben",
-            "Verknüpfte Raten laufen über Zahlungsverpflichtungen. Eigene Kategorien kannst du beim Bearbeiten eingeben.");
-        Cards(panel,
-            ("Ø monatliche Ausgaben", Money(data.Expenses.Sum(FinancialForecastService.MonthlyAverage)), Red),
-            ("Fällig in diesem Monat", Money(data.Expenses.Where(x => FinancialForecastService.DueIn(x, DateTime.Today))
-                .Sum(x => x.Amount)), Red));
+    private void ShowExpenses() => ShowExpenses(false);
 
-        var buttons = Actions(panel);
+    private void ShowExpenses(bool showEntries)
+    {
+        DateTime today = DateTime.Today;
+        var panel = OpenPage("Ausgaben", today.ToString("MMMM yyyy"));
+        var due = data.Expenses.Where(x => FinancialForecastService.DueIn(x, today)).ToArray();
+        decimal total = due.Sum(x => x.Amount);
+        var focus = FocusCard(panel, "Fällige Ausgaben", Money(total), ThemeBrush("AccentBrush"));
+        AddButton(Actions(focus), "+ Ausgabe hinzufügen", () => EditExpense(null), Green);
+
+        var overview = new StackPanel();
+        var entries = new StackPanel();
+        PageTabs(panel, ("Überblick", overview), ("Ausgabenliste", entries)).SelectedIndex = showEntries ? 1 : 0;
+        var categories = due.Where(x => x.Amount > 0).GroupBy(x => x.Category)
+            .Select(g => (Name: g.Key, Amount: g.Sum(x => x.Amount))).OrderByDescending(x => x.Amount).ToArray();
+        var chart = VisibleChartSection(overview, "Wofür ihr diesen Monat Geld ausgebt");
+        if (categories.Length == 0)
+            Caption(chart, "Für diesen Monat sind noch keine Ausgaben fällig.");
+        else
+        {
+            var top = categories.Take(5).ToList();
+            if (categories.Length > 5)
+                top.Add(("Weitere Kategorien", categories.Skip(5).Sum(x => x.Amount)));
+
+            chart.Children.Add(FinanceChart(top.Select(x => x.Name).ToArray(), "€",
+                Columns("Fällige Ausgaben", top.Select(x => x.Amount), ChartAmber)));
+        }
+
+        Caption(overview, $"Monatsdurchschnitt · {Money(data.Expenses.Sum(FinancialForecastService.MonthlyAverage))}");
+        Caption(entries, "Mit Verpflichtungen verknüpfte Raten laufen über die Zahlungsverpflichtungen.");
+        var buttons = Actions(entries);
         var rows = data.Expenses.Select(x => new ExpenseRow(x, Money(x.Amount),
             Money(FinancialForecastService.MonthlyAverage(x)), Date(x.NextDueDate),
             x.LinkedObligationId is Guid id ? "Verknüpft · " + data.Obligations.First(o => o.Id == id).CreditorName :
                 x.IsActive ? "Aktiv" : "Deaktiviert",
             PayerName(x.LinkedObligationId is Guid linked ? data.Obligations.First(o => o.Id == linked).Payer : x.Payer))).ToArray();
-        var table = Table(panel, rows, ("Bezeichnung", "Item.Name"), ("Kategorie", "Item.Category"),
+        var table = Table(entries, rows, ("Bezeichnung", "Item.Name"), ("Kategorie", "Item.Category"),
             ("Betrag", "Amount"), ("Intervall", "Item.Interval"), ("Fälligkeit ab", "Date"),
             ("Ø monatlich", "Monthly"), ("Zahlt", "PayerName"), ("Status", "State"));
 
@@ -75,18 +97,17 @@ public partial class MainWindow
                 Error("Bitte wähle eine Ausgabe aus.");
         }
 
-        AddButton(buttons, "+ Ausgabe hinzufügen", () => EditExpense(null), Green);
         AddButton(buttons, "Bearbeiten", () => WithSelection(EditExpense));
         AddButton(buttons, "Aktivieren / deaktivieren", () => WithSelection(item =>
         {
             if (Change(d => d.Expenses[d.Expenses.IndexOf(item)] = item with { IsActive = !item.IsActive }))
-                ShowExpenses();
+                ShowExpenses(true);
         }));
         AddButton(buttons, "Verpflichtung zuordnen", () => WithSelection(LinkExpense));
         AddButton(buttons, "Löschen", () => WithSelection(item =>
         {
             if (Confirm($"Ausgabe „{item.Name}“ löschen?") && Change(d => d.Expenses.Remove(item)))
-                ShowExpenses();
+                ShowExpenses(true);
         }), Red);
         table.MouseDoubleClick += (_, _) =>
         {
@@ -135,7 +156,7 @@ public partial class MainWindow
                     d.Expenses[d.Expenses.IndexOf(original)] = changed;
             });
         });
-        ShowExpenses();
+        ShowExpenses(true);
     }
 
     private sealed record LinkChoice(Guid? Id, string Title);
@@ -151,6 +172,6 @@ public partial class MainWindow
             var selected = form.Selected<LinkChoice>(field);
             return Change(d => d.Expenses[d.Expenses.IndexOf(expense)] = expense with { LinkedObligationId = selected.Id });
         });
-        ShowExpenses();
+        ShowExpenses(true);
     }
 }

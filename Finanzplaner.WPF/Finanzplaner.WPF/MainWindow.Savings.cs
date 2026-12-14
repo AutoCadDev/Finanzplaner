@@ -12,26 +12,30 @@ public partial class MainWindow
     private sealed record SnapshotRow(PortfolioSnapshot Snapshot, string Date, string Securities,
         string Cash, string Total);
 
-    private void ShowSavings()
+    private void ShowSavings() => ShowSavings(false);
+
+    private void ShowSavings(bool showDepot)
     {
         var panel = OpenPage("Sparübersicht",
             "Verfolge deine Sparziele und erfasse Depotstände von Trade Republic.");
-        SectionTitle(panel, "Sparziele");
-        Cards(panel,
+        var savings = new StackPanel();
+        var depot = new StackPanel();
+        PageTabs(panel, ("Sparziele", savings), ("Trade Republic", depot)).SelectedIndex = showDepot ? 1 : 0;
+        Cards(savings,
             ("Für Ziele erfasst", Money(data.SavingsGoals.Sum(x => x.Saved)), Green),
             ("Bis zu den Zielen offen", Money(data.SavingsGoals.Sum(x => x.Remaining)), Navy),
             ("Geplante Sparrate / Monat", Money(data.SavingsGoals.Sum(x => x.MonthlyContribution)), Navy));
-        Caption(panel, "Sparraten dienen hier der Zielplanung. Dein Monatsüberschuss bleibt davon unberührt.");
+        Caption(savings, "Sparraten dienen hier der Zielplanung. Dein Monatsüberschuss bleibt davon unberührt.");
 
-        var filters = Actions(panel);
+        var filters = Actions(savings);
         var categories = new[] { new Choice<GoalCategory?>(null, "Alle Kategorien") }
             .Concat(Enum.GetValues<GoalCategory>().Select(x => new Choice<GoalCategory?>(x, x.ToString()))).ToArray();
         var categoryFilter = new ComboBox { ItemsSource = categories, SelectedIndex = 0, DisplayMemberPath = "Label", MinWidth = 155 };
         filters.Children.Add(new Label { Content = "Zielkategorie", Target = categoryFilter });
         filters.Children.Add(categoryFilter);
-        var goalChart = VisibleChartSection(panel, "Sparfortschritt im Vergleich");
-        var actions = Actions(panel);
-        var goals = Table(panel, Array.Empty<GoalRow>(),
+        var goalChart = VisibleChartSection(savings, "Sparfortschritt im Vergleich");
+        var actions = Actions(savings);
+        var goals = Table(savings, Array.Empty<GoalRow>(),
             ("Sparziel", "Goal.Name"), ("Zielbetrag", "Target"), ("Gespart", "Saved"), ("Noch offen", "Remaining"),
             ("Sparrate / Monat", "Contribution"), ("Zieldatum", "TargetDate"), ("Stand", "ProgressLabel"));
         void Filter()
@@ -94,7 +98,6 @@ public partial class MainWindow
                 ShowSavings();
         }, Red);
 
-        var depot = DetailSection(panel, "Trade Republic · Depotstände");
         var snapshots = data.PortfolioSnapshots.OrderByDescending(x => x.Date).ToArray();
         if (snapshots.FirstOrDefault() is PortfolioSnapshot latest)
         {
@@ -122,14 +125,14 @@ public partial class MainWindow
             if (portfolio.SelectedItem is not SnapshotRow row)
                 Error("Bitte wähle einen Depotstand aus.");
             else if (Confirm($"Depotstand vom {row.Date} löschen?") && Change(d => d.PortfolioSnapshots.Remove(row.Snapshot)))
-                ShowSavings();
+                ShowSavings(true);
         }, Red);
 
         if (snapshots.Length >= 2)
         {
             var ordered = snapshots.Reverse().ToArray();
             AddChart(depot, "Verlauf der erfassten Depotstände", ordered.Select(x => Date(x.Date)).ToArray(),
-                Line("Depot gesamt", ordered.Select(x => x.Total), new SKColor(11, 106, 96)));
+                Line("Depot gesamt", ordered.Select(x => x.Total), ChartTeal));
         }
     }
 
@@ -211,6 +214,6 @@ public partial class MainWindow
                     d.PortfolioSnapshots[d.PortfolioSnapshots.IndexOf(original)] = modified;
             });
         });
-        ShowSavings();
+        ShowSavings(true);
     }
 }

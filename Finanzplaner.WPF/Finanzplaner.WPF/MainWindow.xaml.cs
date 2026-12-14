@@ -14,10 +14,10 @@ public partial class MainWindow : Window
     internal static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
     private static Brush ThemeBrush(string key) => (Brush)Application.Current.FindResource(key);
     internal static Brush Navy => ThemeBrush("InkBrush");
-    internal static Brush Green => ThemeBrush("AccentBrush");
+    internal static readonly Brush Green = new SolidColorBrush(Color.FromRgb(132, 212, 171));
     private static Brush Muted => ThemeBrush("MutedBrush");
-    private static readonly Brush Red = new SolidColorBrush(Color.FromRgb(166, 48, 62));
-    private static readonly Brush Orange = new SolidColorBrush(Color.FromRgb(141, 85, 24));
+    private static readonly Brush Red = new SolidColorBrush(Color.FromRgb(243, 145, 147));
+    private static readonly Brush Orange = new SolidColorBrush(Color.FromRgb(237, 187, 105));
     private readonly DataStorageService storage = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Finanzplaner", "finanzen.json"));
@@ -164,14 +164,14 @@ public partial class MainWindow : Window
         if (color == Red)
         {
             button.Foreground = Red;
-            button.Background = new SolidColorBrush(Color.FromRgb(255, 246, 247));
-            button.BorderBrush = new SolidColorBrush(Color.FromRgb(241, 209, 215));
+            button.Background = new SolidColorBrush(Color.FromRgb(53, 31, 35));
+            button.BorderBrush = new SolidColorBrush(Color.FromRgb(105, 52, 59));
         }
         else if (color is not null)
         {
-            button.Background = color;
-            button.BorderBrush = color;
-            button.Foreground = Brushes.White;
+            button.Background = ThemeBrush("AccentBrush");
+            button.BorderBrush = ThemeBrush("AccentBrush");
+            button.Foreground = new SolidColorBrush(Color.FromRgb(37, 26, 15));
         }
 
         button.Click += (_, _) => run();
@@ -228,6 +228,30 @@ public partial class MainWindow : Window
         };
         panel.Children.Add(Surface(section, new Thickness(12, 8, 12, 8), new Thickness(0, 5, 0, 6)));
         return content;
+    }
+
+    private static TabControl PageTabs(Panel panel, params (string Title, Panel Content)[] pages)
+    {
+        var tabs = new TabControl { Margin = new Thickness(0, 7, 0, 0) };
+        foreach (var page in pages)
+            tabs.Items.Add(new TabItem { Header = page.Title, Content = page.Content });
+        panel.Children.Add(tabs);
+        return tabs;
+    }
+
+    private static StackPanel FocusCard(Panel panel, string title, string value, Brush color)
+    {
+        var card = new StackPanel();
+        card.Children.Add(new TextBlock { Text = title, Foreground = Muted, FontSize = 14 });
+        card.Children.Add(new TextBlock
+        {
+            Text = value, Foreground = color, FontSize = 37, FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 6)
+        });
+        var surface = Surface(card, new Thickness(20, 15, 20, 12), new Thickness(0, 0, 0, 10));
+        surface.BorderBrush = new SolidColorBrush(Color.FromRgb(117, 85, 49));
+        panel.Children.Add(surface);
+        return card;
     }
 
     private static void Caption(Panel panel, string text) => panel.Children.Add(new TextBlock

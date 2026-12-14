@@ -172,7 +172,7 @@ public partial class MainWindow
         {
             var points = account.History.OrderBy(x => x.Date).ToArray();
             AddChart(panel, "Kontostand im Verlauf", points.Select(x => Date(x.Date)).ToArray(),
-                Line("Kontostand", points.Select(x => x.Value), new SkiaSharp.SKColor(11, 106, 96)));
+                Line("Kontostand", points.Select(x => x.Value), ChartTeal));
         }
         var goals = data.SavingsGoals.Where(x => data.Wealth.Goals.GetValueOrDefault(x.Id)?.AccountId == account.Id).ToArray();
         if (goals.Length > 0)

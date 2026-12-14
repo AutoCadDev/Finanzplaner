@@ -15,7 +15,7 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Border Background="#142337">
+        <Border Background="#151416" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="MainNavigation" Margin="13,19,13,16">
                     <Grid Margin="7,0,0,15">
@@ -24,9 +24,9 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Border Width="34" Height="34" HorizontalAlignment="Left"
-                                CornerRadius="10" Background="#14665E">
+                                CornerRadius="10" Background="#38291D" BorderBrush="#755531" BorderThickness="1">
                             <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                       Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Grid.Column="1" Text="Finanzplaner" FontSize="21" FontWeight="SemiBold"
                                    Foreground="White" Margin="7,0,0,0" VerticalAlignment="Center"/>

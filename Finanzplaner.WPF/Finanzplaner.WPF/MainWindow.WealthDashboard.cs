@@ -37,10 +37,17 @@ public partial class MainWindow
         var open = debts.Where(x => PaymentCalculationService.Remaining(data, x.Obligation) > 0).ToArray();
         string debtEnd = open.Length == 0 ? "Schuldenfrei" :
             open.All(x => x.EndDate.HasValue) ? Date(open.Max(x => x.EndDate)) : "Offen";
-        Cards(panel, ("Verfügbarer Überschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
-            ("Nettovermögen", Money(position.Net), position.Net < 0 ? Red : Green),
-            ("Offene Restschulden", Money(position.Debt), Red),
-            ("Notgroschen", target <= 0 ? "Ziel fehlt" : $"{Math.Min(1, position.Reserve / target):P0}", Green));
+        var focus = FocusCard(panel, "Nettovermögen", Money(position.Net), position.Net < 0 ? Red : ThemeBrush("AccentBrush"));
+        Caption(focus, "Kontostände abzüglich offener Schulden.");
+        var links = Actions(focus);
+        AddButton(links, "Kontostände pflegen", ShowWealthAccounts, Green);
+        AddButton(links, "Rücklagen ansehen", ShowReserve);
+        if (target > 0)
+        {
+            Caption(focus, $"Notgroschen · {Math.Min(1, position.Reserve / target):P0} des Ziels erreicht");
+            focus.Children.Add(new System.Windows.Controls.ProgressBar { Height = 7,
+                Value = (double)(Math.Min(1, position.Reserve / target) * 100), Foreground = Green });
+        }
 
         int phase = data.Wealth.Stability.OverridePhase ?? suggestion;
         SectionTitle(panel, $"Phase {phase} · {WealthCalculationService.PhaseName(phase)}");
@@ -49,7 +56,8 @@ public partial class MainWindow
         AddButton(actions, "Phasen und Schwellenwerte", EditStability);
 
         var details = DetailSection(panel, "Weitere Finanzkennzahlen");
-        Cards(details, ("Nettoeinnahmen", Money(income), Green), ("Fällige Gesamtausgaben", Money(month.Outflow), Navy),
+        Cards(details, ("Verfügbarer Überschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
+            ("Offene Restschulden", Money(position.Debt), Red), ("Nettoeinnahmen", Money(income), Green), ("Fällige Gesamtausgaben", Money(month.Outflow), Navy),
             ("Monatliche Tilgung", Money(month.PlannedRates + month.PaidRates + month.PlannedRepayments + month.PaidRepayments), Navy),
             ("Liquides Vermögen", Money(position.Cash), Green), ("Investiertes Vermögen", Money(position.Invested), Navy),
             ("Sparquote · letzter Abschluss", lastClose is null ? "–" : $"{WealthCalculationService.SavingsRate(lastClose.Savings, lastClose.ActualIncome):N1} %", Green),
@@ -59,10 +67,10 @@ public partial class MainWindow
 
         string[] labels = { today.ToString("MMMM yyyy") };
         AddChart(panel, "Einnahmen und fällige Ausgaben", labels,
-            Columns("Einnahmen", new[] { income }, new SKColor(11, 106, 96)),
-            Columns("Ausgaben", new[] { month.Outflow }, new SKColor(166, 48, 62)));
-        AddChart(panel, "Vermögensverteilung", new[] { "Liquide", "Investiert", "Sonstiges" },
-            Columns("Vermögen", new[] { position.Cash, position.Invested, position.Other }, new SKColor(49, 104, 170)));
+            Columns("Einnahmen", new[] { income }, ChartTeal),
+            Columns("Ausgaben", new[] { month.Outflow }, ChartRed));
+        AddVisibleChart(panel, "Wo das Vermögen liegt", new[] { "Liquide", "Investiert", "Sonstiges" },
+            Columns("Vermögen", new[] { position.Cash, position.Invested, position.Other }, ChartBlue));
         if (closures.Length == 0)
         {
             Caption(panel, "Vermögensverlauf, Sparquote und Soll/Ist werden aus Monatsabschlüssen aufgebaut.");
@@ -71,14 +79,14 @@ public partial class MainWindow
 
         string[] historical = closures.Select(x => x.Month.ToString("MM/yy")).ToArray();
         AddChart(panel, "Vermögens- und Schuldenentwicklung", historical,
-            Line("Vermögen", closures.Select(x => x.Assets), new SKColor(11, 106, 96)),
-            Line("Schulden", closures.Select(x => x.Debt), new SKColor(166, 48, 62)),
-            Line("Nettovermögen", closures.Select(x => x.Assets - x.Debt), new SKColor(49, 104, 170)));
+            Line("Vermögen", closures.Select(x => x.Assets), ChartTeal),
+            Line("Schulden", closures.Select(x => x.Debt), ChartRed),
+            Line("Nettovermögen", closures.Select(x => x.Assets - x.Debt), ChartBlue));
         AddChart(panel, "Entwicklung der Sparquote", historical, "%",
-            Line("Sparquote", closures.Select(x => WealthCalculationService.SavingsRate(x.Savings, x.ActualIncome)), new SKColor(11, 106, 96)));
+            Line("Sparquote", closures.Select(x => WealthCalculationService.SavingsRate(x.Savings, x.ActualIncome)), ChartTeal));
         AddChart(panel, "Soll/Ist · Überschuss", historical,
-            Columns("Soll", closures.Select(x => x.PlanIncome - x.PlanCosts), new SKColor(49, 104, 170)),
-            Columns("Ist", closures.Select(x => x.ActualIncome - x.ActualCosts), new SKColor(11, 106, 96)));
+            Columns("Soll", closures.Select(x => x.PlanIncome - x.PlanCosts), ChartBlue),
+            Columns("Ist", closures.Select(x => x.ActualIncome - x.ActualCosts), ChartTeal));
     }
 
     private void EditStability()

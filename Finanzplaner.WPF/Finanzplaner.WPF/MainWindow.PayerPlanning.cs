@@ -91,10 +91,13 @@ public partial class MainWindow
                 ShowPayerPlanning(month.Month);
         };
 
+        var overview = new StackPanel();
+        var assignments = new StackPanel();
+        PageTabs(panel, ("Monatsüberblick", overview), ("Zuordnen", assignments));
         var cards = new StackPanel();
-        panel.Children.Add(cards);
-        var allocationChart = VisibleChartSection(panel, "Zahlungen nach Person und Konto");
-        var breakdown = DetailSection(panel, "Monatssummen im Detail");
+        overview.Children.Add(cards);
+        var allocationChart = VisibleChartSection(overview, "Zahlungen nach Person und Konto");
+        var breakdown = DetailSection(overview, "Monatssummen im Detail");
         var summaryTable = Table(breakdown, Array.Empty<PayerSummary>(), ("Zahlt", "Name"),
             ("Ausgaben", "Expenses"), ("Offene Raten und Tilgungen", "Planned"),
             ("Gebuchte Raten und Tilgungen", "Booked"), ("Gesamt", "Total"));
@@ -131,10 +134,9 @@ public partial class MainWindow
         RefreshSummary();
 
         Caption(breakdown, "Gebuchte Raten werden der aktuellen Zuordnung der Verpflichtung zugerechnet.");
-        SectionTitle(panel, "Ausgaben und Verpflichtungen zuordnen");
-        Caption(panel, "Wählt unter „Zahlt“, wer den Posten übernimmt. Die Auswahl wird direkt gespeichert. " +
+        Caption(assignments, "Wählt unter „Zahlt“, wer den Posten übernimmt. Die Auswahl wird direkt gespeichert. " +
             "Bei verknüpften Ausgaben erfolgt die Zuordnung über die Verpflichtung.");
-        var table = Table(panel, rows, ("Posten", "Item.Name"), ("Kategorie", "Item.Category"),
+        var table = Table(assignments, rows, ("Posten", "Item.Name"), ("Kategorie", "Item.Category"),
             ("Ausgaben", "Expenses"), ("Offen", "Planned"), ("Gebucht", "Booked"), ("Gesamt", "Total"));
         table.Columns.Insert(2, PayerColumn());
     }

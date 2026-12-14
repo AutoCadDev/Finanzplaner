@@ -2,19 +2,19 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="CanvasBrush" Color="#F3F6FB"/>
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="InkBrush" Color="#142337"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#52647A"/>
-        <SolidColorBrush x:Key="StrokeBrush" Color="#DCE5EF"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#0B6A60"/>
-        <SolidColorBrush x:Key="SelectionBrush" Color="#DAF0ED"/>
+        <SolidColorBrush x:Key="CanvasBrush" Color="#101012"/>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#19191D"/>
+        <SolidColorBrush x:Key="InkBrush" Color="#F5F1EA"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#BAB3A8"/>
+        <SolidColorBrush x:Key="StrokeBrush" Color="#37312B"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#E9B86C"/>
+        <SolidColorBrush x:Key="SelectionBrush" Color="#3B2E20"/>
 
         <Style x:Key="KeyboardFocus">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Border Margin="-3" CornerRadius="10" BorderBrush="#35A79B" BorderThickness="2"/>
+                        <Border Margin="-3" CornerRadius="10" BorderBrush="#E9B86C" BorderThickness="2"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -46,10 +46,10 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="PointerLayer" Property="Background" Value="#120B3444"/>
+                                <Setter TargetName="PointerLayer" Property="Background" Value="#18FFD79F"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="PointerLayer" Property="Background" Value="#25142A38"/>
+                                <Setter TargetName="PointerLayer" Property="Background" Value="#28FFD79F"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
@@ -61,7 +61,7 @@
         </Style>
 
         <Style x:Key="NavigationHeading" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#A7BDD3"/>
+            <Setter Property="Foreground" Value="#AE9F8F"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="12,10,0,4"/>
@@ -69,7 +69,7 @@
 
         <Style x:Key="NavigationButton" TargetType="RadioButton">
             <Setter Property="GroupName" Value="Navigation"/>
-            <Setter Property="Foreground" Value="#C4D3E5"/>
+            <Setter Property="Foreground" Value="#DED5CA"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="Margin" Value="0,0,0,2"/>
@@ -86,17 +86,17 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                           VerticalAlignment="Center"/>
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
                                 <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavSurface" Property="Background" Value="#223750"/>
+                                <Setter TargetName="NavSurface" Property="Background" Value="#252226"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="NavSurface" Property="Background" Value="#14665E"/>
+                                <Setter TargetName="NavSurface" Property="Background" Value="#3C2D1E"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -108,17 +108,18 @@
         <Style TargetType="DataGrid">
             <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="RowBackground" Value="White"/>
-            <Setter Property="AlternatingRowBackground" Value="#F8FAFD"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="RowBackground" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="AlternatingRowBackground" Value="#202025"/>
             <Setter Property="RowHeight" Value="34"/>
             <Setter Property="ColumnHeaderHeight" Value="34"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-            <Setter Property="HorizontalGridLinesBrush" Value="#EAF0F5"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#2B292B"/>
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
         </Style>
         <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#F0F5FA"/>
+            <Setter Property="Background" Value="#262329"/>
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="12,0"/>
@@ -142,7 +143,7 @@
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background" Value="{StaticResource SelectionBrush}"/>
-                    <Setter Property="Foreground" Value="#103F3B"/>
+                    <Setter Property="Foreground" Value="#FFE3B1"/>
                 </Trigger>
                 <Trigger Property="IsKeyboardFocusWithin" Value="True">
                     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
@@ -152,7 +153,7 @@
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#F9FBFD"/>
+            <Setter Property="Background" Value="#232226"/>
             <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}"/>
             <Setter Property="Padding" Value="11,7"/>
@@ -178,10 +179,45 @@
             </Setter>
         </Style>
         <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#211B16"/>
             <Setter Property="MinHeight" Value="38"/>
             <Setter Property="Padding" Value="10,6"/>
-            <Setter Property="Background" Value="#F9FBFD"/>
+            <Setter Property="Background" Value="#F5F1EA"/>
             <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}"/>
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+        </Style>
+
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabSurface" CornerRadius="7" Background="Transparent" Margin="0,0,4,0" Padding="13,8">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="#252226"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="{StaticResource SelectionBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabControl">
+            <Setter Property="Background" Value="{StaticResource CanvasBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0,10,0,0"/>
         </Style>
         <Style TargetType="DatePicker">
             <Setter Property="MinHeight" Value="38"/>

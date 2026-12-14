@@ -129,7 +129,7 @@ public partial class MainWindow
             Line("Wertzuwachs", indices.Select(i => medium[i].Growth), colors[1]),
             Line("Kaufkraft", indices.Select(i => medium[i].RealValue), colors[2]));
         AddChart(panel, "Restschuld und Nettovermögen · mittleres Szenario", labels,
-            Line("Restschuld", indices.Select(i => medium[i].RemainingDebt), new SKColor(166, 48, 62)),
+            Line("Restschuld", indices.Select(i => medium[i].RemainingDebt), ChartRed),
             Line("Nettovermögen", indices.Select(i => medium[i].Net), colors[1]));
     }
 }

@@ -74,15 +74,15 @@ public partial class MainWindow
             ("Zeitpunkt", "Month"), ("Ereignis", "Event"), ("Monatliche Entlastung", "Relief"));
 
         AddChart(panel, "Ratenbelastung und frei werdende Raten", labels,
-            Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), new SKColor(166, 109, 46)),
-            Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), new SKColor(11, 106, 96)));
+            Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), ChartAmber),
+            Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), ChartTeal));
         AddChart(panel, "Entwicklung der gesamten Restschuld", labels,
-            Line("Restschuld", rows.Select(x => x.RemainingDebt), new SKColor(166, 48, 62)));
+            Line("Restschuld", rows.Select(x => x.RemainingDebt), ChartRed));
         AddChart(panel, "Entwicklung des Monatsüberschusses", labels,
-            Line("Überschuss", rows.Select(x => x.Surplus), new SKColor(49, 104, 170)));
+            Line("Überschuss", rows.Select(x => x.Surplus), ChartBlue));
         AddChart(panel, "Einnahmen gegenüber Ausgaben", labels,
-            Columns("Einnahmen", rows.Select(x => x.Income), new SKColor(11, 106, 96)),
-            Columns("Ausgaben", rows.Select(x => x.Outflow), new SKColor(166, 48, 62)));
+            Columns("Einnahmen", rows.Select(x => x.Income), ChartTeal),
+            Columns("Ausgaben", rows.Select(x => x.Outflow), ChartRed));
     }
 
     private void ShowDashboard()
@@ -98,16 +98,34 @@ public partial class MainWindow
         decimal progress = original == 0 ? 0 : paid / original * 100;
         int active = data.Obligations.Count(x => x.Status == ObligationStatus.Aktiv &&
             PaymentCalculationService.Remaining(data, x) > 0);
-        Cards(panel,
-            ("Verfügbarer Monatsüberschuss", Money(month.Surplus), month.Surplus < 0 ? Red : Green),
-            ("Monatliche Einnahmen", Money(month.Income), Green),
-            ("Reguläre Monatsausgaben", Money(month.RecurringExpenses), Red),
-            ("Gesamte offene Restschuld", Money(original - paid), Navy));
-        if (nextDue?.Status == "Überfällig")
-            Caption(panel, $"Überfällige Rate · {Date(nextDue.Date)} · {Money(nextDue.Amount)}");
+        var focus = FocusCard(panel, $"Verfügbar im {month.Month:MMMM yyyy}", Money(month.Surplus),
+            month.Surplus < 0 ? Red : Green);
+        Caption(focus, month.Surplus < 0 ? "Die fälligen Ausgaben liegen über den Einnahmen."
+            : "Nach den erfassten Ausgaben, Raten und Tilgungen.");
+        var quick = Actions(focus);
+        AddButton(quick, "+ Ausgabe erfassen", () => EditExpense(null), Green);
+        AddButton(quick, "Wer zahlt was?", () => ShowPayerPlanning());
+
+        var tasks = new StackPanel();
+        SectionTitle(tasks, "Als Nächstes");
+        if (nextDue is not null)
+        {
+            string label = nextDue.Status == "Überfällig" ? "Überfällige Rate" : "Nächste Rate";
+            Caption(tasks, $"{label} · {Date(nextDue.Date)} · {Money(nextDue.Amount)}");
+            AddButton(Actions(tasks), "Zahlungsverpflichtungen öffnen", () => ShowObligations());
+        }
+        else
+            Caption(tasks, "Aktuell sind keine offenen Raten eingeplant.");
+        panel.Children.Add(Surface(tasks, new Thickness(14, 0, 14, 6), new Thickness(0, 0, 0, 8)));
+
+        AddVisibleChart(panel, "Haushalt im aktuellen Monat", new[] { "Einnahmen", "Fällige Ausgaben" },
+            Columns("Einnahmen", new decimal[] { month.Income, 0 }, ChartTeal),
+            Columns("Ausgaben und Tilgung", new decimal[] { 0, month.Outflow }, ChartAmber));
 
         var debtDetails = DetailSection(panel, "Raten und Tilgungsfortschritt");
         Cards(debtDetails,
+            ("Reguläre Monatsausgaben", Money(month.RecurringExpenses), Navy),
+            ("Gesamte offene Restschuld", Money(original - paid), Navy),
             ("Monatliche Ratenbelastung", Money(month.PlannedRates + month.PaidRates), Orange),
             ("Aktive Verpflichtungen", active.ToString(), Navy),
             ("Nächste fällige Rate", nextDue is null ? "–" : $"{Date(nextDue.Date)} · {Money(nextDue.Amount)}",
@@ -132,10 +150,6 @@ public partial class MainWindow
                 ShowDashboard();
         }, Red);
 
-        AddChart(panel, "Einnahmen gegen Ausgaben", new[] { month.Month.ToString("MMMM yyyy") },
-            Columns("Einnahmen", new[] { month.Income }, new SKColor(11, 106, 96)),
-            Columns("Ausgaben", new[] { month.Outflow }, new SKColor(166, 48, 62)));
-
         var expenseChart = DetailSection(panel, "Verteilung der Ausgaben");
         var expenses = data.Expenses.Where(x => x.Amount > 0 && FinancialForecastService.DueIn(x, month.Month))
             .GroupBy(x => x.Category)
@@ -148,7 +162,7 @@ public partial class MainWindow
         if (expenses.Count > 0)
             expenseChart.Children.Add(new PieChart
             {
-                Height = 325, LegendPosition = LegendPosition.Bottom,
+                Height = 325, LegendPosition = LegendPosition.Bottom, LegendTextPaint = ChartText(),
                 Series = expenses.Select(x => new PieSeries<double>
                 {
                     Name = x.Name, Values = new[] { (double)x.Amount }
@@ -170,10 +184,10 @@ public partial class MainWindow
         Name = name, Values = values.Select(x => (double)x).ToArray(), Fill = new SolidColorPaint(color)
     };
 
-    private static readonly SKColor ChartTeal = new(11, 106, 96);
-    private static readonly SKColor ChartBlue = new(49, 104, 170);
-    private static readonly SKColor ChartAmber = new(166, 109, 46);
-    private static readonly SKColor ChartRed = new(166, 48, 62);
+    private static readonly SKColor ChartTeal = new(131, 203, 169);
+    private static readonly SKColor ChartBlue = new(137, 175, 217);
+    private static readonly SKColor ChartAmber = new(233, 184, 108);
+    private static readonly SKColor ChartRed = new(243, 145, 147);
 
     private static ISeries StackedColumns(string name, IEnumerable<decimal> values, SKColor color) =>
         new StackedColumnSeries<double>
@@ -200,10 +214,13 @@ public partial class MainWindow
     private static void AddVisibleChart(Panel panel, string title, string[] labels, params ISeries[] series) =>
         VisibleChartSection(panel, title).Children.Add(FinanceChart(labels, "€", series));
 
+    private static SolidColorPaint ChartText() => new(new SKColor(208, 197, 182));
+
     private static CartesianChart FinanceChart(string[] labels, string unit, params ISeries[] series) => new()
     {
-        Height = 265, Series = series, LegendPosition = LegendPosition.Bottom,
-        XAxes = new[] { new Axis { Labels = labels, MinStep = 1 } },
-        YAxes = new[] { new Axis { Labeler = value => $"{value.ToString("N0", German)} {unit}" } }
+        Height = 220, Series = series, LegendPosition = LegendPosition.Bottom, LegendTextPaint = ChartText(),
+        XAxes = new[] { new Axis { Labels = labels, MinStep = 1, LabelsPaint = ChartText() } },
+        YAxes = new[] { new Axis { LabelsPaint = ChartText(), SeparatorsPaint = new SolidColorPaint(new SKColor(59, 52, 48)),
+            Labeler = value => $"{value.ToString("N0", German)} {unit}" } }
     };
 }
