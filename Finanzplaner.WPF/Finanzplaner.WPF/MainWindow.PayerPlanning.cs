@@ -93,9 +93,8 @@ public partial class MainWindow
 
         var cards = new StackPanel();
         panel.Children.Add(cards);
+        var allocationChart = VisibleChartSection(panel, "Zahlungen nach Person und Konto");
         var breakdown = DetailSection(panel, "Monatssummen im Detail");
-        var allocationChart = new StackPanel();
-        breakdown.Children.Add(allocationChart);
         var summaryTable = Table(breakdown, Array.Empty<PayerSummary>(), ("Zahlt", "Name"),
             ("Ausgaben", "Expenses"), ("Offene Raten und Tilgungen", "Planned"),
             ("Gebuchte Raten und Tilgungen", "Booked"), ("Gesamt", "Total"));

@@ -29,11 +29,11 @@ public partial class MainWindow
         var categoryFilter = new ComboBox { ItemsSource = categories, SelectedIndex = 0, DisplayMemberPath = "Label", MinWidth = 155 };
         filters.Children.Add(new Label { Content = "Zielkategorie", Target = categoryFilter });
         filters.Children.Add(categoryFilter);
+        var goalChart = VisibleChartSection(panel, "Sparfortschritt im Vergleich");
         var actions = Actions(panel);
         var goals = Table(panel, Array.Empty<GoalRow>(),
             ("Sparziel", "Goal.Name"), ("Zielbetrag", "Target"), ("Gespart", "Saved"), ("Noch offen", "Remaining"),
             ("Sparrate / Monat", "Contribution"), ("Zieldatum", "TargetDate"), ("Stand", "ProgressLabel"));
-        var goalChart = DetailSection(panel, "Sparfortschritt im Vergleich");
         void Filter()
         {
             var category = (categoryFilter.SelectedItem as Choice<GoalCategory?>)?.Value;

@@ -58,15 +58,6 @@ public partial class MainWindow
                     new[] { strategy }.Concat(Enum.GetValues<DebtStrategy>().Where(x => x != strategy))
                         .Select(method => (Label: method.ToString(), Model: DebtSimulationService.Simulate(data, DateTime.Today, method, extra)))).ToArray();
                 results.Children.Clear();
-                Table(results, models.Select(x => new
-                {
-                    x.Label, End = x.Model.End?.ToString("MMMM yyyy") ?? "Offen",
-                    Duration = x.Model.End.HasValue ? $"{x.Model.Months.Count} Mon." : "Offen",
-                    Cost = Money(x.Model.Interest), Fees = Money(x.Model.Fees),
-                    Debt = Money(x.Model.Remaining), Released = Money(x.Model.ReleasedMonthly)
-                }).ToArray(), ("Strategie", "Label"), ("Entschuldung", "End"), ("Laufzeit", "Duration"),
-                    ("Zinskosten", "Cost"), ("Gebühren", "Fees"), ("Restschuld", "Debt"),
-                    ("Frei werdende Monatsraten", "Released"));
                 var selectedModel = models[1].Model;
                 int horizon = Math.Max(baseline.Months.Count, selectedModel.Months.Count);
                 if (horizon > 0)
@@ -76,11 +67,20 @@ public partial class MainWindow
                     var start = PaymentCalculationService.Month(DateTime.Today);
                     static decimal BalanceAt(DebtSimulation model, int index) =>
                         index < model.Months.Count ? model.Months[index].Debt : model.Remaining;
-                    AddChart(results, "Restschuld mit und ohne Zusatztilgung",
+                    AddVisibleChart(results, "Restschuld mit und ohne Zusatztilgung",
                         indices.Select(i => start.AddMonths(i).ToString("MM/yy")).ToArray(),
                         Line("Ohne Zusatztilgung", indices.Select(i => BalanceAt(baseline, i)), ChartRed),
                         Line($"Mit Zusatztilgung · {strategy}", indices.Select(i => BalanceAt(selectedModel, i)), ChartTeal));
                 }
+                Table(results, models.Select(x => new
+                {
+                    x.Label, End = x.Model.End?.ToString("MMMM yyyy") ?? "Offen",
+                    Duration = x.Model.End.HasValue ? $"{x.Model.Months.Count} Mon." : "Offen",
+                    Cost = Money(x.Model.Interest), Fees = Money(x.Model.Fees),
+                    Debt = Money(x.Model.Remaining), Released = Money(x.Model.ReleasedMonthly)
+                }).ToArray(), ("Strategie", "Label"), ("Entschuldung", "End"), ("Laufzeit", "Duration"),
+                    ("Zinskosten", "Cost"), ("Gebühren", "Fees"), ("Restschuld", "Debt"),
+                    ("Frei werdende Monatsraten", "Released"));
                 if (baseline.MissingRates)
                     Caption(results, "Zinssätze fehlen. Für diese Forderungen rechnet die Schätzung mit 0 %.");
             }

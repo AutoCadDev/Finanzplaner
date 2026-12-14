@@ -52,6 +52,13 @@ public partial class MainWindow
         if (incomplete)
             Caption(panel, "Für offene pausierte oder archivierte Verpflichtungen wird kein Tilgungsende prognostiziert.");
 
+        string[] labels = rows.Select(x => x.Month.ToString("MM/yy")).ToArray();
+        AddVisibleChart(panel, "Ausgabenstruktur nach Monaten", labels,
+            StackedColumns("Reguläre Ausgaben", rows.Select(x => x.RecurringExpenses), ChartBlue),
+            StackedColumns("Einmalige Ausgaben", rows.Select(x => x.OneOffExpenses), ChartAmber),
+            StackedColumns("Raten", rows.Select(x => x.PlannedRates + x.PaidRates), ChartTeal),
+            StackedColumns("Sondertilgungen", rows.Select(x => x.PlannedRepayments + x.PaidRepayments), ChartRed));
+
         Table(panel, rows.Select(x => new ForecastRow(x.Month.ToString("MMMM yyyy"), Money(x.Income),
             Money(x.RecurringExpenses), Money(x.OneOffExpenses), Money(x.PlannedRates), Money(x.PlannedRepayments),
             Money(x.PaidRates), Money(x.PaidRepayments), Money(x.Surplus), Money(x.RemainingDebt),
@@ -66,12 +73,6 @@ public partial class MainWindow
             $"{x.Obligation.CreditorName} endet", Money(x.Obligation.MonthlyInstallment))).ToArray(),
             ("Zeitpunkt", "Month"), ("Ereignis", "Event"), ("Monatliche Entlastung", "Relief"));
 
-        string[] labels = rows.Select(x => x.Month.ToString("MM/yy")).ToArray();
-        AddChart(panel, "Ausgabenstruktur nach Monaten", labels,
-            StackedColumns("Reguläre Ausgaben", rows.Select(x => x.RecurringExpenses), ChartBlue),
-            StackedColumns("Einmalige Ausgaben", rows.Select(x => x.OneOffExpenses), ChartAmber),
-            StackedColumns("Raten", rows.Select(x => x.PlannedRates + x.PaidRates), ChartTeal),
-            StackedColumns("Sondertilgungen", rows.Select(x => x.PlannedRepayments + x.PaidRepayments), ChartRed));
         AddChart(panel, "Ratenbelastung und frei werdende Raten", labels,
             Line("Ratenbelastung", rows.Select(x => x.PlannedRates + x.PaidRates), new SKColor(166, 109, 46)),
             Columns("Frei werdende Raten", rows.Select(x => x.ReleasedInstallments), new SKColor(11, 106, 96)));
@@ -185,6 +186,19 @@ public partial class MainWindow
 
     private static void AddChart(Panel panel, string title, string[] labels, string unit, params ISeries[] series) =>
         DetailSection(panel, title).Children.Add(FinanceChart(labels, unit, series));
+
+    private static StackPanel VisibleChartSection(Panel panel, string title)
+    {
+        var card = new StackPanel();
+        SectionTitle(card, title);
+        var content = new StackPanel();
+        card.Children.Add(content);
+        panel.Children.Add(Surface(card, new Thickness(14, 0, 14, 8), new Thickness(0, 4, 0, 8)));
+        return content;
+    }
+
+    private static void AddVisibleChart(Panel panel, string title, string[] labels, params ISeries[] series) =>
+        VisibleChartSection(panel, title).Children.Add(FinanceChart(labels, "€", series));
 
     private static CartesianChart FinanceChart(string[] labels, string unit, params ISeries[] series) => new()
     {

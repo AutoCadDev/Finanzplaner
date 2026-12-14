@@ -29,16 +29,16 @@ public partial class MainWindow
         AddButton(buttons, "Zielstufe einstellen", EditReserve);
         AddButton(buttons, "Notwendige Ausgaben auswählen", SelectNecessaryExpenses);
         AddButton(buttons, "Konten zuordnen", ShowWealthAccounts);
-        Table(panel, accounts.Select(x => new { x.Name, x.Owner, Value = Money(x.BalanceOn(today)),
-            Rate = Money(x.MonthlyDeposit) }).ToArray(),
-            ("Konto", "Name"), ("Eigentümer", "Owner"), ("Bestand", "Value"), ("Einzahlung / Monat", "Rate"));
         if (target > 0 && (cash > 0 || monthly > 0))
         {
             var labels = Enumerable.Range(0, 13).Select(i => today.AddMonths(i).ToString("MM/yy")).ToArray();
-            AddChart(panel, "Notgroschen · Bestand und Ziel über 12 Monate", labels,
+            AddVisibleChart(panel, "Notgroschen · Bestand und Ziel über 12 Monate", labels,
                 Line("Bestand mit geplanten Einzahlungen", Enumerable.Range(0, 13).Select(i => cash + monthly * i), ChartTeal),
                 Line("Zielbetrag", Enumerable.Repeat(target, 13), ChartAmber));
         }
+        Table(panel, accounts.Select(x => new { x.Name, x.Owner, Value = Money(x.BalanceOn(today)),
+            Rate = Money(x.MonthlyDeposit) }).ToArray(),
+            ("Konto", "Name"), ("Eigentümer", "Owner"), ("Bestand", "Value"), ("Einzahlung / Monat", "Rate"));
         Caption(panel, $"Notwendige Monatsausgaben · {Money(essentials)}. Die Zielprognose verwendet die eingetragenen Einzahlungen ohne Zins.");
     }
 
